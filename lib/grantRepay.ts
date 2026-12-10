@@ -1,5 +1,5 @@
 /**
- * Grant repayment: members on the configured tax ID auto-pay via tax bankrecs.
+ * Grant repayment: members on the configured tax ID auto-pay via alliance taxrecs.
  * Progress is VALUE-based (estimated $), not resource-matched.
  * Steel grant + money/food tax still pays the bar down.
  * If they are NOT on that tax ID, the progress bar does not move.
@@ -151,66 +151,71 @@ type BankRec = {
   amounts: Record<string, number>;
 };
 
+/**
+ * Tax collections (not manual deposits).
+ * P&W exposes these on alliances.taxrecs — NOT as nation→AA bankrecs.
+ */
+async function fetchTaxRecs(
+  allianceId: number,
+  taxId: number,
+  afterId: number
+): Promise<BankRec[]> {
+  const out: BankRec[] = [];
+  // Pull recent taxrecs from the alliance; filter by tax_id + id cursor client-side.
+  const data = await gql<{
+    alliances?: {
+      data?: {
+        taxrecs?: Record<string, unknown>[];
+      }[];
+    };
+  }>(
+    `query($id: [Int]) {
+      alliances(id: $id) {
+        data {
+          taxrecs {
+            id
+            date
+            sid
+            tax_id
+            money food coal oil uranium lead iron bauxite gasoline munitions steel aluminum
+          }
+        }
+      }
+    }`,
+    { id: [allianceId] }
+  );
+
+  const rows = data.alliances?.data?.[0]?.taxrecs ?? [];
+  for (const r of rows) {
+    const id = Number(r.id);
+    if (!Number.isFinite(id) || id <= afterId) continue;
+    const rowTax = Number(r.tax_id);
+    if (Number.isFinite(rowTax) && taxId > 0 && rowTax !== taxId) continue;
+    const sid = Number(r.sid);
+    if (!Number.isFinite(sid) || sid <= 0) continue;
+    const amounts = cleanAmounts(r);
+    if (!Object.keys(amounts).length) continue;
+    out.push({
+      id,
+      date: String(r.date || ""),
+      sid,
+      stype: 1,
+      rid: allianceId,
+      rtype: 2,
+      note: `tax #${rowTax || taxId}`,
+      amounts,
+    });
+  }
+  out.sort((a, b) => a.id - b.id);
+  return out;
+}
+
+/** @deprecated kept name alias for older call sites */
 async function fetchTaxishBankrecs(
   allianceId: number,
   afterId: number
 ): Promise<BankRec[]> {
-  const out: BankRec[] = [];
-  let page = 1;
-  while (page <= 20) {
-    const data = await gql<{
-      bankrecs?: {
-        data?: Record<string, unknown>[];
-        paginatorInfo?: { hasMorePages?: boolean };
-      };
-    }>(
-      `query($page: Int, $rid: [Int], $rtype: [Int], $stype: [Int]) {
-        bankrecs(
-          first: 100
-          page: $page
-          rid: $rid
-          rtype: $rtype
-          stype: $stype
-          orderBy: [{ column: ID, order: DESC }]
-        ) {
-          data {
-            id date note
-            sid stype rid rtype
-            money food coal oil uranium lead iron bauxite gasoline munitions steel aluminum
-          }
-          paginatorInfo { hasMorePages }
-        }
-      }`,
-      { page, rid: [allianceId], rtype: [2], stype: [1] }
-    );
-
-    const rows = data.bankrecs?.data ?? [];
-    for (const r of rows) {
-      const id = Number(r.id);
-      if (!Number.isFinite(id) || id <= afterId) continue;
-      const sid = Number(r.sid);
-      const stype = Number(r.stype);
-      if (stype !== 1) continue;
-      const amounts = cleanAmounts(r);
-      if (!Object.keys(amounts).length) continue;
-      out.push({
-        id,
-        date: String(r.date || ""),
-        sid,
-        stype,
-        rid: Number(r.rid),
-        rtype: Number(r.rtype),
-        note: String(r.note || ""),
-        amounts,
-      });
-    }
-    if (!data.bankrecs?.paginatorInfo?.hasMorePages || rows.length === 0) break;
-    const minOnPage = Math.min(...rows.map((r) => Number(r.id)).filter(Number.isFinite));
-    if (Number.isFinite(minOnPage) && minOnPage <= afterId) break;
-    page += 1;
-  }
-  out.sort((a, b) => a.id - b.id);
-  return out;
+  return fetchTaxRecs(allianceId, 0, afterId);
 }
 
 function repaidValueOf(repaid: Record<string, number>): number {
@@ -290,7 +295,7 @@ export async function getMemberGrantRepayView(
     const pct = progressPctFromValues(oVal, repaidValue);
     totalO += oVal;
     totalR += repaidValue;
-    if (remainingValue <= 0.01 && pct >= 100) continue;
+    if (remainingValue <= 0.01 || pct >= 100 || String(g.repay_status || "") === "paid") continue;
     views.push({
       grantId: g.id,
       grantType: String(g.grant_type),
@@ -409,9 +414,9 @@ export async function runGrantRepaySync(opts?: {
 
   let recs: BankRec[] = [];
   try {
-    recs = await fetchTaxishBankrecs(allianceId, afterId);
+    recs = await fetchTaxRecs(allianceId, settings.tax_id, afterId);
   } catch (e) {
-    errors.push(e instanceof Error ? e.message : "bankrecs failed");
+    errors.push(e instanceof Error ? e.message : "taxrecs failed");
     return {
       ok: false,
       onTax: onTaxNations.size,
