@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 
-const DISPLAY_MS = 2800;
-const FADE_MS = 450;
+/** Total time visible before auto-dismiss (ms) */
+const DISPLAY_MS = 6500;
+/** Fade-out duration (ms) — keep in sync with CSS */
+const FADE_MS = 800;
 
 /**
  * Full-screen sponsor intro on every visit.
@@ -52,8 +54,17 @@ export default function GladixSplash() {
             className="gladix-splash__logo"
           />
         </div>
+
         <p className="gladix-splash__tag">Proudly sponsored by</p>
         <p className="gladix-splash__name">Gladix Technologies</p>
+
+        <div className="gladix-splash__marquee" aria-hidden="true">
+          <div className="gladix-splash__marquee-track">
+            <span>Building Technology · Empowering Possibilities · Shaping the Future · </span>
+            <span>Building Technology · Empowering Possibilities · Shaping the Future · </span>
+          </div>
+        </div>
+
         <p className="gladix-splash__hint">Tap to continue</p>
       </div>
     </div>
