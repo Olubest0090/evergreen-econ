@@ -4,6 +4,7 @@ import { db } from "@/lib/supabase";
 import { fetchCities } from "@/lib/pnw";
 import { RESOURCES, LABEL, fmt } from "@/lib/resources";
 import Nav from "@/app/components/Nav";
+import GladixMark from "@/app/components/GladixMark";
 import GrantRepayCard from "@/app/components/GrantRepayCard";
 import { getMemberGrantRepayView } from "@/lib/grantRepay";
 import { fetchNationFlags } from "@/lib/nationFlags";
@@ -190,6 +191,14 @@ export default async function HomePage() {
           ))}
         </ul>
       </section>
+
+      <section className="card">
+        <GladixMark variant="credits" />
+      </section>
+
+      <div className="pb-2">
+        <GladixMark variant="footer" />
+      </div>
 
       <Nav staff={me.staff} />
     </main>

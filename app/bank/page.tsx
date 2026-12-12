@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import Nav from "@/app/components/Nav";
+import GladixMark from "@/app/components/GladixMark";
 import BankClient from "./BankClient";
 
 export default async function BankPage() {
@@ -13,6 +14,9 @@ export default async function BankPage() {
   return (
     <>
       <BankClient balances={balances} staff={me.staff} />
+      <div className="px-4 pb-20 pt-2">
+        <GladixMark variant="footer" />
+      </div>
       <Nav staff={me.staff} />
     </>
   );
