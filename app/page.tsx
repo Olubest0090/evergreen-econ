@@ -116,6 +116,7 @@ export default async function HomePage() {
       <GrantRepayCard
         onRepayTax={grantRepay.onRepayTax}
         taxId={grantRepay.settings?.tax_id ?? null}
+        taxIds={grantRepay.settings?.tax_ids ?? null}
         totalPct={grantRepay.totalPct}
         grants={grantRepay.grants.map((g) => ({
           grantId: g.grantId,

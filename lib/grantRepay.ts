@@ -1,8 +1,8 @@
 /**
- * Grant repayment: members on the configured tax ID auto-pay via alliance taxrecs.
+ * Grant repayment: members on any configured tax ID (e.g. 50/50 + 100/100) auto-pay via alliance taxrecs.
  * Progress is VALUE-based (estimated $), not resource-matched.
  * Steel grant + money/food tax still pays the bar down.
- * If they are NOT on that tax ID, the progress bar does not move.
+ * If they are NOT on one of those tax IDs, the progress bar does not move.
  */
 import { db } from "@/lib/supabase";
 import { getSetting, setSetting } from "@/lib/settings";
@@ -10,13 +10,37 @@ import { getPnwApiKey, getBankApiKey } from "@/lib/secrets";
 import { RESOURCES } from "@/lib/resources";
 
 export type GrantRepaySettings = {
+  /** Primary tax ID (kept for older clients). Prefer tax_ids. */
   tax_id: number;
+  /**
+   * All grant-repayment tax brackets (e.g. 50/50 and 100/100).
+   * Tax collected on any of these IDs counts toward the bar.
+   */
+  tax_ids?: number[];
   alliance_id?: number;
   /** Move here when grant bar is 100% (default / normal AA tax). */
   default_tax_id?: number;
   /** Attempt in-game tax bracket change when fully repaid. */
   auto_remove?: boolean;
 };
+
+/** Normalized unique positive tax IDs from settings. */
+export function repayTaxIds(s: GrantRepaySettings | null | undefined): number[] {
+  if (!s) return [];
+  const raw = [
+    ...(Array.isArray(s.tax_ids) ? s.tax_ids : []),
+    s.tax_id,
+  ];
+  const out: number[] = [];
+  const seen = new Set<number>();
+  for (const x of raw) {
+    const n = Number(x);
+    if (!Number.isInteger(n) || n <= 0 || seen.has(n)) continue;
+    seen.add(n);
+    out.push(n);
+  }
+  return out;
+}
 
 const RES = ["money", "food", "coal", "oil", "uranium", "lead", "iron", "bauxite", "gasoline", "munitions", "steel", "aluminum"] as const;
 
@@ -85,9 +109,12 @@ export function progressPct(
 
 export async function getGrantRepaySettings(): Promise<GrantRepaySettings | null> {
   const s = await getSetting<GrantRepaySettings | null>("grant_repay", null);
-  if (!s || !Number(s.tax_id)) return null;
+  if (!s) return null;
+  const ids = repayTaxIds(s);
+  if (!ids.length) return null;
   return {
-    tax_id: Number(s.tax_id),
+    tax_id: ids[0],
+    tax_ids: ids,
     alliance_id: s.alliance_id ? Number(s.alliance_id) : undefined,
     default_tax_id: s.default_tax_id ? Number(s.default_tax_id) : undefined,
     auto_remove: s.auto_remove === true,
@@ -95,8 +122,11 @@ export async function getGrantRepaySettings(): Promise<GrantRepaySettings | null
 }
 
 export async function saveGrantRepaySettings(s: GrantRepaySettings) {
+  const ids = repayTaxIds(s);
+  if (!ids.length) throw new Error("At least one tax ID is required");
   return setSetting("grant_repay", {
-    tax_id: Number(s.tax_id),
+    tax_id: ids[0],
+    tax_ids: ids,
     alliance_id: s.alliance_id ? Number(s.alliance_id) : undefined,
     default_tax_id: s.default_tax_id ? Number(s.default_tax_id) : undefined,
     auto_remove: s.auto_remove === true,
@@ -123,8 +153,14 @@ async function gql<T>(query: string, variables: Record<string, unknown>): Promis
 
 export async function fetchNationIdsOnTax(
   allianceId: number,
-  taxId: number
+  taxIdOrIds: number | number[]
 ): Promise<Set<number>> {
+  const taxIds = new Set(
+    (Array.isArray(taxIdOrIds) ? taxIdOrIds : [taxIdOrIds])
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n > 0)
+  );
+  if (!taxIds.size) return new Set();
   const data = await gql<{ nations: { data: { id: string; tax_id?: number | string | null }[] } }>(
     `query($a:[Int],$first:Int){
       nations(alliance_id:$a, first:$first){
@@ -135,7 +171,7 @@ export async function fetchNationIdsOnTax(
   );
   const set = new Set<number>();
   for (const n of data.nations.data || []) {
-    if (Number(n.tax_id) === taxId) set.add(Number(n.id));
+    if (taxIds.has(Number(n.tax_id))) set.add(Number(n.id));
   }
   return set;
 }
@@ -157,11 +193,15 @@ type BankRec = {
  */
 async function fetchTaxRecs(
   allianceId: number,
-  taxId: number,
+  taxIdOrIds: number | number[],
   afterId: number
 ): Promise<BankRec[]> {
+  const taxIds = new Set(
+    (Array.isArray(taxIdOrIds) ? taxIdOrIds : [taxIdOrIds])
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n > 0)
+  );
   const out: BankRec[] = [];
-  // Pull recent taxrecs from the alliance; filter by tax_id + id cursor client-side.
   const data = await gql<{
     alliances?: {
       data?: {
@@ -190,7 +230,7 @@ async function fetchTaxRecs(
     const id = Number(r.id);
     if (!Number.isFinite(id) || id <= afterId) continue;
     const rowTax = Number(r.tax_id);
-    if (Number.isFinite(rowTax) && taxId > 0 && rowTax !== taxId) continue;
+    if (taxIds.size > 0 && Number.isFinite(rowTax) && !taxIds.has(rowTax)) continue;
     const sid = Number(r.sid);
     if (!Number.isFinite(sid) || sid <= 0) continue;
     const amounts = cleanAmounts(r);
@@ -202,7 +242,7 @@ async function fetchTaxRecs(
       stype: 1,
       rid: allianceId,
       rtype: 2,
-      note: `tax #${rowTax || taxId}`,
+      note: `tax #${rowTax || "?"}`,
       amounts,
     });
   }
@@ -262,13 +302,14 @@ export async function getMemberGrantRepayView(
     .order("issued_at", { ascending: true });
 
   let onRepayTax: boolean | null = null;
-  if (settings?.tax_id) {
+  const taxIdsForMember = repayTaxIds(settings);
+  if (taxIdsForMember.length) {
     try {
       const alliance =
-        settings.alliance_id ||
+        settings?.alliance_id ||
         Number((await getSetting<{ alliance_id?: number }>("alliance", {})).alliance_id || 0);
       if (alliance) {
-        const onTax = await fetchNationIdsOnTax(alliance, settings.tax_id);
+        const onTax = await fetchNationIdsOnTax(alliance, taxIdsForMember);
         onRepayTax = onTax.has(nationId);
       }
     } catch {
@@ -346,10 +387,11 @@ export async function runGrantRepaySync(opts?: {
   errors: string[];
 }> {
   const settings = await getGrantRepaySettings();
-  if (!settings?.tax_id) {
+  const taxIds = repayTaxIds(settings);
+  if (!taxIds.length) {
     return {
       ok: true,
-      skipped: "grant_repay.tax_id not set",
+      skipped: "grant_repay.tax_id(s) not set",
       onTax: 0,
       applied: 0,
       valueApplied: 0,
@@ -360,7 +402,7 @@ export async function runGrantRepaySync(opts?: {
   }
 
   const allianceCfg = await getSetting<{ alliance_id?: number }>("alliance", {});
-  const allianceId = Number(settings.alliance_id || allianceCfg.alliance_id || 0);
+  const allianceId = Number(settings?.alliance_id || allianceCfg.alliance_id || 0);
   if (!allianceId) {
     return {
       ok: false,
@@ -381,7 +423,7 @@ export async function runGrantRepaySync(opts?: {
 
   let onTaxNations: Set<number>;
   try {
-    onTaxNations = await fetchNationIdsOnTax(allianceId, settings.tax_id);
+    onTaxNations = await fetchNationIdsOnTax(allianceId, taxIds);
   } catch (e) {
     return {
       ok: false,
@@ -414,7 +456,7 @@ export async function runGrantRepaySync(opts?: {
 
   let recs: BankRec[] = [];
   try {
-    recs = await fetchTaxRecs(allianceId, settings.tax_id, afterId);
+    recs = await fetchTaxRecs(allianceId, taxIds, afterId);
   } catch (e) {
     errors.push(e instanceof Error ? e.message : "taxrecs failed");
     return {

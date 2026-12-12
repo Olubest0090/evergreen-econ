@@ -3,6 +3,8 @@ import { LABEL } from "@/lib/resources";
 export type GrantRepayCardProps = {
   onRepayTax: boolean | null;
   taxId: number | null;
+  /** Optional list — when set, shown instead of single taxId */
+  taxIds?: number[] | null;
   grants: {
     grantId: string;
     grantType: string;
@@ -23,10 +25,23 @@ function fmt(n: number) {
 export default function GrantRepayCard({
   onRepayTax,
   taxId,
+  taxIds,
   grants,
   totalPct,
 }: GrantRepayCardProps) {
   if (!grants.length) return null;
+  const ids =
+    taxIds && taxIds.length
+      ? taxIds
+      : taxId
+        ? [taxId]
+        : [];
+  const taxLabel =
+    ids.length === 0
+      ? ""
+      : ids.length === 1
+        ? ` (tax #${ids[0]})`
+        : ` (tax #${ids.join(" or #")})`;
 
   return (
     <section className="card space-y-3">
@@ -36,7 +51,7 @@ export default function GrantRepayCard({
           <p className="text-[11px] text-[var(--muted)]">
             Not part of your deposit. Paid down by the <strong>estimated value</strong> of tax
             collected while you are on the grant tax
-            {taxId ? ` (tax #${taxId})` : ""}. Any taxed resources count — not only matching ones.
+            {taxLabel}. Any taxed resources count — not only matching ones.
           </p>
         </div>
         <span className="text-lg font-bold tabular-nums">{totalPct}%</span>
@@ -51,8 +66,8 @@ export default function GrantRepayCard({
 
       {onRepayTax === false && (
         <p className="text-xs text-amber-400">
-          You are not on the grant repayment tax bracket — this bar will not move until econ puts
-          you on that tax ID.
+          You are not on a grant repayment tax bracket — this bar will not move until econ puts
+          you on one of those tax IDs.
         </p>
       )}
       {onRepayTax === true && (

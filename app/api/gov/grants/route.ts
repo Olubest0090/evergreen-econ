@@ -76,18 +76,35 @@ export async function POST(req: Request) {
     : undefined;
 
   if (action === "set_repay_tax") {
-    const tax_id = Number(body.tax_id);
-    if (!Number.isInteger(tax_id) || tax_id <= 0) {
+    const fromArray = Array.isArray(body.tax_ids)
+      ? (body.tax_ids as unknown[]).map(Number)
+      : [];
+    const singles = [body.tax_id, body.tax_id_2].map(Number);
+    const tax_ids = [...fromArray, ...singles].filter(
+      (n) => Number.isInteger(n) && n > 0
+    );
+    // unique preserve order
+    const seen = new Set<number>();
+    const unique: number[] = [];
+    for (const n of tax_ids) {
+      if (seen.has(n)) continue;
+      seen.add(n);
+      unique.push(n);
+    }
+    if (!unique.length) {
       return NextResponse.json(
-        { error: "Enter the in-game tax ID for grant repayment (50/50)" },
+        { error: "Enter at least one in-game tax ID for grant repayment (50/50 and/or 100/100)" },
         { status: 400 }
       );
     }
     await saveGrantRepaySettings({
-      tax_id,
+      tax_id: unique[0],
+      tax_ids: unique,
       alliance_id: body.alliance_id != null ? Number(body.alliance_id) : undefined,
+      default_tax_id: body.default_tax_id != null ? Number(body.default_tax_id) : undefined,
+      auto_remove: body.auto_remove === true,
     });
-    return NextResponse.json({ ok: true, tax_id });
+    return NextResponse.json({ ok: true, tax_id: unique[0], tax_ids: unique });
   }
 
   
