@@ -538,7 +538,9 @@ export async function runGrantRepaySync(opts?: {
 
   let completion = { completedNations: 0, notified: 0, taxMoved: 0 };
   try {
-    completion = await processFullyRepaidNations(settings);
+    if (settings) {
+      completion = await processFullyRepaidNations(settings);
+    }
   } catch (e) {
     errors.push(e instanceof Error ? e.message : "completion check failed");
   }
