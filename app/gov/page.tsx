@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
-import Nav from "@/app/components/Nav";
+import TopMenu from "@/app/components/TopMenu";
 import GovClient from "./GovClient";
 import { isOwnerSession } from "@/lib/ownerSecurity";
 
@@ -11,8 +11,10 @@ export default async function GovPage() {
   const owner = await isOwnerSession();
   return (
     <>
+      <div className="mx-auto flex max-w-lg items-center justify-end px-4 pt-4">
+        <TopMenu staff restricted={me.restricted} />
+      </div>
       <GovClient owner={owner} />
-      <Nav staff />
     </>
   );
 }

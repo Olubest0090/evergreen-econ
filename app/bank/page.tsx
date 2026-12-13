@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
 import { db } from "@/lib/supabase";
-import Nav from "@/app/components/Nav";
+import TopMenu from "@/app/components/TopMenu";
 import GladixMark from "@/app/components/GladixMark";
 import BankClient from "./BankClient";
 
@@ -13,11 +13,13 @@ export default async function BankPage() {
   for (const b of data ?? []) balances[b.resource] = Number(b.balance);
   return (
     <>
+      <div className="mx-auto flex max-w-lg items-center justify-end px-4 pt-4">
+        <TopMenu staff={me.staff} restricted={me.restricted} />
+      </div>
       <BankClient balances={balances} staff={me.staff} />
-      <div className="px-4 pb-20 pt-2">
+      <div className="px-4 pb-8 pt-2">
         <GladixMark variant="footer" />
       </div>
-      <Nav staff={me.staff} restricted={me.restricted} />
     </>
   );
 }

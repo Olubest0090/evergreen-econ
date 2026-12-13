@@ -3,12 +3,12 @@ import { getMe } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { fetchCities } from "@/lib/pnw";
 import { RESOURCES, LABEL, fmt } from "@/lib/resources";
-import Nav from "@/app/components/Nav";
+import TopMenu from "@/app/components/TopMenu";
 import GladixMark from "@/app/components/GladixMark";
 import GrantRepayCard from "@/app/components/GrantRepayCard";
 import { getMemberGrantRepayView } from "@/lib/grantRepay";
 import { fetchNationFlags } from "@/lib/nationFlags";
-import { ResourceAmount, ResourceAmountList } from "@/app/components/ResourceAmount";
+import { ResourceAmountList } from "@/app/components/ResourceAmount";
 
 type Rule = { base: Record<string, number>; per_city: Record<string, number>; active: boolean };
 
@@ -17,9 +17,8 @@ export default async function HomePage() {
   if (!me) redirect("/login");
   const supa = db();
 
-  const [{ data: bal }, { data: ledger }, { data: rule }, { data: override }, { data: taxes }, cities] = await Promise.all([
+  const [{ data: bal }, { data: rule }, { data: override }, { data: taxes }, cities] = await Promise.all([
     supa.from("econ_balances").select("resource, balance").eq("member_id", me.id),
-    supa.from("econ_ledger").select("id, resource, amount, kind, note, created_at").eq("member_id", me.id).order("created_at", { ascending: false }).limit(15),
     supa.from("econ_warchest_rules").select("base, per_city, active").eq("name", "Default").maybeSingle(),
     supa.from("econ_warchest_overrides").select("targets, note").eq("nation_id", me.nationId).maybeSingle(),
     supa.from("econ_tax_rates").select("name, money_pct, resource_pct, note").order("sort").order("name"),
@@ -58,7 +57,7 @@ export default async function HomePage() {
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-lg space-y-4 px-4 pb-24 pt-5">
+    <main className="mx-auto min-h-screen max-w-lg space-y-4 px-4 pb-10 pt-5">
       <header className="flex items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -69,7 +68,7 @@ export default async function HomePage() {
           className="h-14 w-14 shrink-0 rounded-xl object-cover bg-black/30 ring-1 ring-white/10"
           referrerPolicy="no-referrer"
         />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="text-sm text-[var(--muted)]">Welcome back</p>
           <h1 className="truncate text-2xl font-bold">{me.leaderName ?? me.username}</h1>
           <p className="text-xs text-[var(--muted)]">
@@ -78,6 +77,7 @@ export default async function HomePage() {
             {me.restricted && <span className="chip ml-2">sapling</span>}
           </p>
         </div>
+        <TopMenu staff={me.staff} restricted={me.restricted} />
       </header>
 
       <section className="card">
@@ -170,44 +170,12 @@ export default async function HomePage() {
       )}
 
       <section className="card">
-        <h2 className="mb-2 text-sm font-semibold text-[var(--muted)]">Recent activity</h2>
-        {(ledger ?? []).length === 0 && (
-          <p className="text-sm text-[var(--muted)]">No transactions yet.</p>
-        )}
-        <ul className="divide-y divide-[var(--border)]">
-          {ledger?.map((l) => (
-            <li key={l.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-              <div className="min-w-0">
-                <p className="truncate capitalize">{String(l.kind).replace("_", " ")}</p>
-                <p className="text-[10.5px] text-[var(--muted)]">
-                  {new Date(l.created_at).toLocaleString()}
-                </p>
-              </div>
-              <span
-                className={
-                  Number(l.amount) >= 0 ? "text-[var(--accent)]" : "text-[var(--danger)]"
-                }
-              >
-                <ResourceAmount
-                  resource={String(l.resource)}
-                  amount={l.amount}
-                  showSign
-                />
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="card">
         <GladixMark variant="credits" />
       </section>
 
       <div className="pb-2">
         <GladixMark variant="footer" />
       </div>
-
-      <Nav staff={me.staff} restricted={me.restricted} />
     </main>
   );
 }

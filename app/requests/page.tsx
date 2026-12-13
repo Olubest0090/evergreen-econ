@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
-import Nav from "@/app/components/Nav";
+import TopMenu from "@/app/components/TopMenu";
 import GladixMark from "@/app/components/GladixMark";
 import RequestsClient from "./RequestsClient";
 
@@ -11,11 +11,13 @@ export default async function RequestsPage() {
   if (me.restricted) redirect("/");
   return (
     <>
+      <div className="mx-auto flex max-w-lg items-center justify-end px-4 pt-4">
+        <TopMenu staff={me.staff} restricted={me.restricted} />
+      </div>
       <RequestsClient />
-      <div className="px-4 pb-20 pt-2">
+      <div className="px-4 pb-8 pt-2">
         <GladixMark variant="footer" />
       </div>
-      <Nav staff={me.staff} restricted={me.restricted} />
     </>
   );
 }
