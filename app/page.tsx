@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
 import { db } from "@/lib/supabase";
-import { fetchCities } from "@/lib/pnw";
+import { fetchCities, fetchLatestMarketPrices } from "@/lib/pnw";
 import { RESOURCES, LABEL, fmt } from "@/lib/resources";
 import TopMenu from "@/app/components/TopMenu";
 import GladixMark from "@/app/components/GladixMark";
@@ -9,6 +9,7 @@ import GrantRepayCard from "@/app/components/GrantRepayCard";
 import { getMemberGrantRepayView } from "@/lib/grantRepay";
 import { fetchNationFlags } from "@/lib/nationFlags";
 import { ResourceAmountList } from "@/app/components/ResourceAmount";
+import Greeting from "@/app/components/Greeting";
 
 type Rule = { base: Record<string, number>; per_city: Record<string, number>; active: boolean };
 
@@ -17,12 +18,20 @@ export default async function HomePage() {
   if (!me) redirect("/login");
   const supa = db();
 
-  const [{ data: bal }, { data: rule }, { data: override }, { data: taxes }, cities] = await Promise.all([
+  const [
+    { data: bal },
+    { data: rule },
+    { data: override },
+    { data: taxes },
+    cities,
+    market,
+  ] = await Promise.all([
     supa.from("econ_balances").select("resource, balance").eq("member_id", me.id),
     supa.from("econ_warchest_rules").select("base, per_city, active").eq("name", "Default").maybeSingle(),
     supa.from("econ_warchest_overrides").select("targets, note").eq("nation_id", me.nationId).maybeSingle(),
     supa.from("econ_tax_rates").select("name, money_pct, resource_pct, note").order("sort").order("name"),
     fetchCities(me.nationId),
+    fetchLatestMarketPrices().catch(() => null),
   ]);
 
   const balances = new Map<string, number>(
@@ -56,6 +65,18 @@ export default async function HomePage() {
     targetNote = cities ? `Based on your ${cities} cities` : "City count unavailable right now";
   }
 
+  // Market prices to show (skip money — always $1)
+  const priceRows =
+    market?.prices
+      ? RESOURCES.filter((k) => k !== "money")
+          .map((k) => ({
+            key: k,
+            label: LABEL[k],
+            price: Number(market.prices[k] ?? 0),
+          }))
+          .filter((row) => Number.isFinite(row.price) && row.price > 0)
+      : [];
+
   return (
     <main className="mx-auto min-h-screen max-w-lg space-y-4 px-4 pb-10 pt-5">
       <header className="flex items-center gap-3">
@@ -69,7 +90,7 @@ export default async function HomePage() {
           referrerPolicy="no-referrer"
         />
         <div className="min-w-0 flex-1">
-          <p className="text-sm text-[var(--muted)]">Welcome back</p>
+          <Greeting />
           <h1 className="truncate text-2xl font-bold">{me.leaderName ?? me.username}</h1>
           <p className="text-xs text-[var(--muted)]">
             {me.nationName} · Nation #{me.nationId}
@@ -112,6 +133,45 @@ export default async function HomePage() {
         <a href="/bank" className="btn mt-3 w-full">
           Withdraw
         </a>
+      </section>
+
+      {/* In-game average market prices (P&W daily averages) */}
+      <section className="card">
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <h2 className="text-sm font-semibold text-[var(--muted)]">Market prices</h2>
+          {market?.date && (
+            <span className="text-[10.5px] text-[var(--muted)]">
+              P&amp;W avg · {market.date}
+            </span>
+          )}
+        </div>
+        {priceRows.length === 0 ? (
+          <p className="text-sm text-[var(--muted)]">
+            Market prices unavailable right now.
+          </p>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            {priceRows.map((row) => (
+              <div key={row.key} className="rounded-xl bg-black/25 p-2.5">
+                <div className="flex items-center gap-1.5 text-[10.5px] text-[var(--muted)]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`https://politicsandwar.com/img/resources/${row.key}.png`}
+                    alt={row.label}
+                    width={14}
+                    height={14}
+                    className="h-3.5 w-3.5 object-contain"
+                  />
+                  {row.label}
+                </div>
+                <p className="font-bold">${fmt(row.price)}</p>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="mt-2 text-[10.5px] text-[var(--muted)]">
+          Politics &amp; War published daily average trade prices.
+        </p>
       </section>
 
       {!me.restricted && (
