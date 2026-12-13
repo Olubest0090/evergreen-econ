@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { RESOURCES, LABEL, describe, fmt } from "@/lib/resources";
 import OffshorePanel from "./OffshorePanel";
 import DiscordPanel from "./DiscordPanel";
@@ -58,7 +59,18 @@ const who = (m: Member) => (m ? `${m.leader_name ?? m.discord_username} (#${m.na
 const chipFor = (s: string) => (s === "paid" || s === "sent" ? "chip-ok" : s === "denied" || s === "failed" || s === "cancelled" ? "chip-bad" : "chip-gold");
 
 export default function GovClient({ owner }: { owner: boolean }) {
-  const [tab, setTab] = useState<Tab>("overview");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const TAB_KEYS: Tab[] = ["overview", "requests", "withdrawals", "members", "import", "audit", "warchest", "taxes", "roles", "log", "offshore", "grants"];
+  const rawTab = searchParams.get("tab") as Tab | null;
+  const tab: Tab = rawTab && TAB_KEYS.includes(rawTab) ? rawTab : "overview";
+  function goTab(k: Tab) {
+    setSub(k === "withdrawals" ? "history" : "pending");
+    setMsg("");
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", k);
+    router.replace(`/gov?${params.toString()}`, { scroll: false });
+  }
   const [sub, setSub] = useState("pending");
   const [msg, setMsg] = useState("");
   const [reqs, setReqs] = useState<Req[] | null>(null);
@@ -246,21 +258,12 @@ export default function GovClient({ owner }: { owner: boolean }) {
       : [["pending", "Pending"], ["history", "History"]];
 
   return (
-    <main className="mx-auto min-h-screen max-w-2xl space-y-3 px-3 pb-24 pt-4 text-sm">
+    <main className="mx-auto min-h-screen max-w-2xl space-y-3 px-3 pb-10 pt-2 text-sm">
       <h1 className="text-lg font-bold">
         <span className="grad-text">Econ</span> gov
       </h1>
 
-      <div className="no-scrollbar flex gap-2 overflow-x-auto">
-        {TABS.map(([k, label]) => (
-          <button key={k} type="button" onClick={() => { setTab(k); setSub(k === "withdrawals" ? "history" : "pending"); setMsg(""); }} className={`pill ${tab === k ? "pill-on" : ""}`}>
-            {label}
-          </button>
-        ))}
-        <a href="/gov/disburse" className="pill whitespace-nowrap">Disburse</a>
-        <a href="/gov/send" className="pill whitespace-nowrap">Send</a>
-        {owner && <a href="/owner-security" className="pill whitespace-nowrap">Security</a>}
-      </div>
+      {/* Tabs moved into TopMenu when on /gov */}
 
       {showSubs && (
         <div className="grid grid-cols-3 gap-2">
@@ -280,11 +283,11 @@ export default function GovClient({ owner }: { owner: boolean }) {
           {overview && (
             <>
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => { setTab("requests"); setSub("pending"); }} className="card text-left">
+                <button type="button" onClick={() => goTab("requests")} className="card text-left">
                   <p className="text-[11px] text-[var(--muted)]">Requests waiting</p>
                   <p className="text-2xl font-bold">{overview.pendingRequests}</p>
                 </button>
-                <button type="button" onClick={() => { setTab("withdrawals"); setSub("history"); }} className="card text-left">
+                <button type="button" onClick={() => goTab("withdrawals")} className="card text-left">
                   <p className="text-[11px] text-[var(--muted)]">Withdrawal history</p>
                   <p className="text-2xl font-bold text-[var(--muted)]">auto</p>
                 </button>

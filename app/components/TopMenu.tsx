@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, Suspense } from "react";
 
 const icons: Record<string, React.ReactNode> = {
   Home: <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />,
@@ -36,6 +36,12 @@ const icons: Record<string, React.ReactNode> = {
       <path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" />
     </>
   ),
+  Tab: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <path d="M4 9h16" />
+    </>
+  ),
 };
 
 function Icon({ name }: { name: string }) {
@@ -52,28 +58,51 @@ function Icon({ name }: { name: string }) {
       aria-hidden="true"
       className="shrink-0"
     >
-      {icons[name]}
+      {icons[name] ?? icons.Tab}
     </svg>
   );
 }
 
-export default function TopMenu({
+/** Gov top-row tabs (same set that used to be the horizontal pills). */
+const GOV_TABS: { href: string; label: string; tab?: string }[] = [
+  { href: "/gov?tab=overview", label: "Overview", tab: "overview" },
+  { href: "/gov?tab=requests", label: "Requests", tab: "requests" },
+  { href: "/gov?tab=withdrawals", label: "Withdrawals", tab: "withdrawals" },
+  { href: "/gov?tab=members", label: "Members", tab: "members" },
+  { href: "/gov?tab=import", label: "Import", tab: "import" },
+  { href: "/gov?tab=grants", label: "Grants", tab: "grants" },
+  { href: "/gov?tab=audit", label: "Audit", tab: "audit" },
+  { href: "/gov?tab=warchest", label: "Warchest", tab: "warchest" },
+  { href: "/gov?tab=roles", label: "Roles", tab: "roles" },
+  { href: "/gov?tab=log", label: "Log", tab: "log" },
+  { href: "/gov?tab=offshore", label: "Offshore", tab: "offshore" },
+  { href: "/gov/disburse", label: "Disburse" },
+  { href: "/gov/send", label: "Send" },
+];
+
+function TopMenuInner({
   staff,
   restricted = false,
+  owner = false,
 }: {
   staff: boolean;
   restricted?: boolean;
+  owner?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
 
-  // Close on route change
+  const onGov =
+    pathname === "/gov" ||
+    pathname.startsWith("/gov/") ||
+    pathname.startsWith("/owner-security");
+
   useEffect(() => {
     setOpen(false);
-  }, [pathname]);
+  }, [pathname, searchParams]);
 
-  // Lock body scroll while open
   useEffect(() => {
     if (open) {
       const prev = document.body.style.overflow;
@@ -84,7 +113,6 @@ export default function TopMenu({
     }
   }, [open]);
 
-  // Close on Escape
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -94,13 +122,15 @@ export default function TopMenu({
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const items: { href: string; label: string; show: boolean }[] = [
+  const mainItems: { href: string; label: string; show: boolean }[] = [
     { href: "/", label: "Home", show: true },
     { href: "/bank", label: "Bank", show: true },
     { href: "/requests", label: "Requests", show: !restricted },
     { href: "/gov", label: "Gov", show: staff },
     { href: "/history", label: "History", show: true },
   ];
+
+  const currentGovTab = searchParams.get("tab") || "overview";
 
   async function logout() {
     setOpen(false);
@@ -109,9 +139,24 @@ export default function TopMenu({
     router.refresh();
   }
 
+  function isActive(href: string, tab?: string) {
+    if (href === "/") return pathname === "/";
+    if (href.startsWith("/gov?")) {
+      return pathname === "/gov" && currentGovTab === (tab || "overview");
+    }
+    if (href === "/gov") return pathname === "/gov" || pathname.startsWith("/gov/");
+    return pathname === href || pathname.startsWith(href + "/");
+  }
+
+  const linkClass = (on: boolean) =>
+    `flex items-center gap-3 rounded-xl px-3.5 py-3 text-[15px] transition-all ${
+      on
+        ? "bg-[rgba(52,211,153,0.12)] font-semibold text-[var(--accent)] shadow-[inset_0_0_0_1px_rgba(52,211,153,0.25)]"
+        : "text-[var(--text)] hover:bg-white/5"
+    }`;
+
   return (
     <>
-      {/* Fancy menu button — top right */}
       <button
         type="button"
         aria-label={open ? "Close menu" : "Open menu"}
@@ -138,7 +183,6 @@ export default function TopMenu({
         </span>
       </button>
 
-      {/* Backdrop */}
       <div
         className={`fixed inset-0 z-40 bg-black/55 backdrop-blur-sm transition-opacity duration-300 ${
           open ? "opacity-100" : "pointer-events-none opacity-0"
@@ -147,7 +191,6 @@ export default function TopMenu({
         aria-hidden="true"
       />
 
-      {/* Slide-in drawer from the right */}
       <aside
         className={`fixed bottom-0 right-0 top-0 z-40 flex w-[min(300px,86vw)] flex-col border-l border-[var(--border)] bg-[rgba(6,18,13,0.97)] shadow-[-20px_0_50px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl transition-transform duration-300 ease-out ${
           open ? "translate-x-0" : "translate-x-full"
@@ -158,7 +201,7 @@ export default function TopMenu({
       >
         <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
           <span className="text-sm font-semibold tracking-wide text-[var(--muted)]">
-            Menu
+            {onGov ? "Gov menu" : "Menu"}
           </span>
           <button
             type="button"
@@ -173,33 +216,64 @@ export default function TopMenu({
         </div>
 
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
-          {items
-            .filter((i) => i.show)
-            .map(({ href, label }) => {
-              const on =
-                href === "/"
-                  ? pathname === "/"
-                  : pathname.startsWith(href);
-              return (
+          {onGov ? (
+            <>
+              <Link href="/" className={linkClass(pathname === "/")}>
+                <Icon name="Home" />
+                <span>Home</span>
+                {pathname === "/" && (
+                  <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]" />
+                )}
+              </Link>
+
+              <p className="mb-1 mt-3 px-3.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                Econ gov
+              </p>
+
+              {GOV_TABS.map(({ href, label, tab }) => {
+                const on = isActive(href, tab);
+                return (
+                  <Link key={href} href={href} className={linkClass(on)}>
+                    <Icon name="Tab" />
+                    <span>{label}</span>
+                    {on && (
+                      <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]" />
+                    )}
+                  </Link>
+                );
+              })}
+
+              {owner && (
                 <Link
-                  key={href}
-                  href={href}
-                  className={`flex items-center gap-3 rounded-xl px-3.5 py-3 text-[15px] transition-all ${
-                    on
-                      ? "bg-[rgba(52,211,153,0.12)] font-semibold text-[var(--accent)] shadow-[inset_0_0_0_1px_rgba(52,211,153,0.25)]"
-                      : "text-[var(--text)] hover:bg-white/5"
-                  }`}
+                  href="/owner-security"
+                  className={linkClass(pathname.startsWith("/owner-security"))}
                 >
-                  <Icon name={label === "History" ? "History" : label} />
-                  <span>
-                    {label === "History" ? "Transaction history" : label}
-                  </span>
-                  {on && (
+                  <Icon name="Tab" />
+                  <span>Security</span>
+                  {pathname.startsWith("/owner-security") && (
                     <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]" />
                   )}
                 </Link>
-              );
-            })}
+              )}
+            </>
+          ) : (
+            mainItems
+              .filter((i) => i.show)
+              .map(({ href, label }) => {
+                const on = isActive(href);
+                return (
+                  <Link key={href} href={href} className={linkClass(on)}>
+                    <Icon name={label === "History" ? "History" : label} />
+                    <span>
+                      {label === "History" ? "Transaction history" : label}
+                    </span>
+                    {on && (
+                      <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]" />
+                    )}
+                  </Link>
+                );
+              })
+          )}
         </nav>
 
         <div className="border-t border-[var(--border)] p-3">
@@ -214,5 +288,21 @@ export default function TopMenu({
         </div>
       </aside>
     </>
+  );
+}
+
+export default function TopMenu(props: {
+  staff: boolean;
+  restricted?: boolean;
+  owner?: boolean;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="h-11 w-11 rounded-xl border border-[var(--border)] bg-[rgba(15,33,25,0.9)]" />
+      }
+    >
+      <TopMenuInner {...props} />
+    </Suspense>
   );
 }

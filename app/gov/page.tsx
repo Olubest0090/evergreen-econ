@@ -11,8 +11,8 @@ export default async function GovPage() {
   const owner = await isOwnerSession();
   return (
     <>
-      <div className="mx-auto flex max-w-lg items-center justify-end px-4 pt-4">
-        <TopMenu staff restricted={me.restricted} />
+      <div className="mx-auto flex max-w-2xl items-center justify-end px-3 pt-4">
+        <TopMenu staff restricted={me.restricted} owner={owner} />
       </div>
       <GovClient owner={owner} />
     </>
