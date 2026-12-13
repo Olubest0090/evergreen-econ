@@ -17,7 +17,7 @@ export default async function BankPage() {
       <div className="px-4 pb-20 pt-2">
         <GladixMark variant="footer" />
       </div>
-      <Nav staff={me.staff} />
+      <Nav staff={me.staff} restricted={me.restricted} />
     </>
   );
 }

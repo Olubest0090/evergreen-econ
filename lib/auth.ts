@@ -13,6 +13,8 @@ export type Me = {
   nationName: string | null;
   leaderName: string | null;
   staff: boolean;
+  /** Saplings (restricted member roles): site access but no grant/warchest requests. */
+  restricted: boolean;
 };
 
 export type Staff = Me & {
@@ -32,7 +34,7 @@ export async function getMe(): Promise<Me | null> {
   if (s.epoch < liveEpoch) return null;
   const { data } = await db()
     .from("econ_members")
-    .select("id, discord_id, discord_username, nation_id, nation_name, leader_name, status")
+    .select("id, discord_id, discord_username, nation_id, nation_name, leader_name, status, restricted")
     .eq("discord_id", s.discordId)
     .maybeSingle();
   if (!data || data.status !== "active") return null;
@@ -44,6 +46,7 @@ export async function getMe(): Promise<Me | null> {
     nationName: data.nation_name,
     leaderName: data.leader_name,
     staff: s.staff,
+    restricted: !!data.restricted,
   };
 }
 

@@ -75,6 +75,7 @@ export default async function HomePage() {
           <p className="text-xs text-[var(--muted)]">
             {me.nationName} · Nation #{me.nationId}
             {me.staff && <span className="chip chip-gold ml-2">econ staff</span>}
+            {me.restricted && <span className="chip ml-2">sapling</span>}
           </p>
         </div>
       </header>
@@ -113,39 +114,44 @@ export default async function HomePage() {
         </a>
       </section>
 
-      <GrantRepayCard
-        onRepayTax={grantRepay.onRepayTax}
-        taxId={grantRepay.settings?.tax_id ?? null}
-        taxIds={grantRepay.settings?.tax_ids ?? null}
-        totalPct={grantRepay.totalPct}
-        grants={grantRepay.grants.map((g) => ({
-          grantId: g.grantId,
-          grantType: g.grantType,
-          pct: g.pct,
-          remaining: g.remaining,
-          original: g.original,
-          remainingValue: g.remainingValue,
-          originalValue: g.originalValue,
-          note: g.note,
-        }))}
-      />
+      {!me.restricted && (
+        <GrantRepayCard
+          onRepayTax={grantRepay.onRepayTax}
+          taxId={grantRepay.settings?.tax_id ?? null}
+          taxIds={grantRepay.settings?.tax_ids ?? null}
+          totalPct={grantRepay.totalPct}
+          grants={grantRepay.grants.map((g) => ({
+            grantId: g.grantId,
+            grantType: g.grantType,
+            pct: g.pct,
+            remaining: g.remaining,
+            original: g.original,
+            remainingValue: g.remainingValue,
+            originalValue: g.originalValue,
+            note: g.note,
+          }))}
+        />
+      )}
 
-      <section className="card">
-        <h2 className="mb-1 text-sm font-semibold text-[var(--muted)]">Your warchest target</h2>
-        {target && Object.keys(target).length > 0 ? (
-          <>
-            <div className="font-semibold">
-              <ResourceAmountList amounts={target} />
-            </div>
-            <p className="mt-1 text-xs text-[var(--muted)]">{targetNote}</p>
-            <a href="/requests" className="btn-ghost mt-3">
-              Request warchest support
-            </a>
-          </>
-        ) : (
-          <p className="text-sm text-[var(--muted)]">Econ staff haven&apos;t published the warchest list yet.</p>
-        )}
-      </section>
+      {/* Warchest: hidden entirely for saplings / restricted */}
+      {!me.restricted && (
+        <section className="card">
+          <h2 className="mb-1 text-sm font-semibold text-[var(--muted)]">Your warchest target</h2>
+          {target && Object.keys(target).length > 0 ? (
+            <>
+              <div className="font-semibold">
+                <ResourceAmountList amounts={target} />
+              </div>
+              <p className="mt-1 text-xs text-[var(--muted)]">{targetNote}</p>
+              <a href="/requests" className="btn-ghost mt-3">
+                Request warchest support
+              </a>
+            </>
+          ) : (
+            <p className="text-sm text-[var(--muted)]">Econ staff haven&apos;t published the warchest list yet.</p>
+          )}
+        </section>
+      )}
 
       {taxes && taxes.length > 0 && (
         <section className="card">
@@ -201,7 +207,7 @@ export default async function HomePage() {
         <GladixMark variant="footer" />
       </div>
 
-      <Nav staff={me.staff} />
+      <Nav staff={me.staff} restricted={me.restricted} />
     </main>
   );
 }

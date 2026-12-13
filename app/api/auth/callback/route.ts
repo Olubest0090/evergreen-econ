@@ -57,10 +57,11 @@ export async function GET(req: Request) {
     const { data: rows } = await supa
       .from("econ_settings")
       .select("key, value")
-      .in("key", ["alliance", "econ_staff_roles", "member_roles", "offshore"]);
+      .in("key", ["alliance", "econ_staff_roles", "member_roles", "sapling_roles", "offshore"]);
     const alliance = (rows?.find((row) => row.key === "alliance")?.value ?? {}) as Alliance;
     const roleCfg = (rows?.find((row) => row.key === "econ_staff_roles")?.value ?? {}) as Roles;
     const memberCfg = (rows?.find((row) => row.key === "member_roles")?.value ?? {}) as Roles;
+    const saplingCfg = (rows?.find((row) => row.key === "sapling_roles")?.value ?? {}) as Roles;
     const offshore = (rows?.find((row) => row.key === "offshore")?.value ?? {}) as Offshore;
     if (!alliance.alliance_id || !alliance.guild_id) return fail("setup");
 
@@ -81,9 +82,14 @@ export async function GET(req: Request) {
     if (!guildMember) return fail("not_in_server");
 
     const staff = (roleCfg.role_ids ?? []).some((id) => guildMember!.roles.includes(String(id)));
-    let isMember = (memberCfg.role_ids ?? []).some((id) =>
+    // Saplings role: same login authority as bloom, but restricted (no grant/warchest requests).
+    // If user has saplings, it overrides bloom → restricted = true.
+    const isSapling = (saplingCfg.role_ids ?? []).some((id) =>
       guildMember!.roles.includes(String(id))
     );
+    let isMember =
+      (memberCfg.role_ids ?? []).some((id) => guildMember!.roles.includes(String(id))) ||
+      isSapling;
     if (!staff && !isMember && isException) {
       console.warn("login exception: granting member access", user.id, user.username);
       isMember = true;
@@ -146,6 +152,7 @@ export async function GET(req: Request) {
         nation_name: nation.nation_name,
         leader_name: nation.leader_name,
         staff,
+        restricted: isSapling,
         status: "active",
         last_login: new Date().toISOString(),
       },

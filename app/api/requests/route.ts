@@ -50,6 +50,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 
+  // Saplings / restricted members cannot submit grant or warchest requests
+  if (me.restricted) {
+    return NextResponse.json(
+      { error: "Your role cannot submit grant or warchest requests." },
+      { status: 403 }
+    );
+  }
+
   const kind = body.kind === "grant" ? "grant" : body.kind === "warchest" ? "warchest" : null;
   const amounts = cleanAmounts(body.amounts);
   const purpose = String(body.purpose || "").trim().slice(0, 400);

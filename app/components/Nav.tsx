@@ -52,16 +52,22 @@ function Icon({ name, active }: { name: string; active?: boolean }) {
   );
 }
 
-export default function Nav({ staff }: { staff: boolean }) {
+export default function Nav({
+  staff,
+  restricted = false,
+}: {
+  staff: boolean;
+  restricted?: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
 
   const tabs: [string, string][] = [
     ["/", "Home"],
     ["/bank", "Bank"],
-    ["/requests", "Requests"],
-    ...(staff ? ([["/gov", "Gov"]] as [string, string][]) : []),
   ];
+  if (!restricted) tabs.push(["/requests", "Requests"]);
+  if (staff) tabs.push(["/gov", "Gov"]);
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
