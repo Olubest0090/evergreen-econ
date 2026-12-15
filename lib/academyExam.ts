@@ -9,8 +9,8 @@ import type { AcademyAccess } from "@/lib/academyAccess";
  *  - questions are copied into the session when it starts;
  *  - members never receive the answer key or guidance;
  *  - submit is one conditional update, so a double click cannot submit twice;
- *  - submissions are posted to the IA channel with the bot's persistent
- *    "Open grading panel" button, so IA can keep grading in Discord for now.
+ *  - submissions are posted to the IA channel with a link button that opens the
+ *    grading page on this site (needs SITE_URL).
  *
  * Discord ids are bigint: only ever handled as strings (never read back as numbers).
  */
@@ -20,8 +20,8 @@ export const SHORT_MAX = 400;
 export const LONG_MAX = 3500;
 export const MAX_EXAM_QUESTIONS = 25;
 const LETTERS = "ABCDEFGHIJ";
-const GRADE_OPEN_ID = "academy:grade:open";
-// Same fallback the bot uses until /academy-admin settings is run.
+const SITE_URL = (process.env.SITE_URL || "").trim().replace(/\/+$/, "");
+// Same fallback the bot uses until a grading channel is saved in acad_settings.
 const FALLBACK_GRADING_CHANNEL =
   process.env.ACADEMY_SUBMISSION_CHANNEL_ID?.trim() || "1581764993341456677";
 
@@ -461,15 +461,22 @@ async function postToIa(a: {
           footer: { text: "Evergreen Academy · IA only" },
         },
       ],
-      // Same custom_id as the bot's persistent button, so the bot answers the click.
-      components: [
-        {
-          type: 1,
-          components: [
-            { type: 2, style: 1, label: "Open grading panel", emoji: { name: "📝" }, custom_id: GRADE_OPEN_ID },
-          ],
-        },
-      ],
+      // Link button to the grading page on the site (a link button needs no bot handler).
+      components: SITE_URL
+        ? [
+            {
+              type: 1,
+              components: [
+                {
+                  type: 2,
+                  style: 5,
+                  label: "Open grading on the site",
+                  url: `${SITE_URL}/academy/admin/grade/${a.submissionId}`,
+                },
+              ],
+            },
+          ]
+        : [],
       allowed_mentions: { parse: [] },
     }),
   });
