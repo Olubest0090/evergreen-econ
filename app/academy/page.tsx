@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import TopMenu from "@/app/components/TopMenu";
 import { getAcademyAccess } from "@/lib/academyAccess";
 import { loadAcademy, safeUrl } from "@/lib/academy";
+import AskTutor from "./AskTutor";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,15 @@ const DOC_LABEL = {
   mechanics: "🔵 Game mechanics",
   community: "🟠 Community (not policy)",
 } as const;
+
+// Kept word for word from the Discord bot's /academy policy. Government should confirm it is still current.
+const POLICY_LINES = [
+  "Applies to Saplings with fewer than 20 cities (under C20).",
+  "Saplings are encouraged to raid.",
+  "At least $250,000,000 deposited in the bank is required before taking the Bloom test.",
+  "Once that bank requirement is reached, the member may take the test for upgrade to Bloom.",
+  "Grants are unavailable to members under C20; full access requires meeting the requirements.",
+];
 
 function fmtMarks(n: number) {
   return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
@@ -81,6 +91,11 @@ export default async function AcademyPage() {
       </section>
 
       <section className="card">
+        <h2 className="mb-2 text-sm font-semibold text-[var(--muted)]">Ask the tutor</h2>
+        <AskTutor />
+      </section>
+
+      <section className="card">
         <h2 className="mb-2 text-sm font-semibold text-[var(--muted)]">Exams</h2>
         {exams.length === 0 ? (
           <p className="text-sm text-[var(--muted)]">No exams are open right now.</p>
@@ -120,6 +135,24 @@ export default async function AcademyPage() {
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="card">
+        <details>
+          <summary className="cursor-pointer text-sm font-semibold text-[var(--muted)]">
+            Saplings → Bloom: current requirements
+          </summary>
+          <p className="mt-2 text-xs text-[var(--muted)]">This is the current IA announcement:</p>
+          <ul className="mt-2 space-y-1 text-sm">
+            {POLICY_LINES.map((l) => (
+              <li key={l}>• {l}</li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[10.5px] text-[var(--muted)]">
+            The announcement does not specify a pass mark or automatic promotion. IA reviews and grades exams for now.
+            The stated purpose is training, not punishment.
+          </p>
+        </details>
       </section>
     </main>
   );
