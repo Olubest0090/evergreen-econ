@@ -18,6 +18,13 @@ const icons: Record<string, React.ReactNode> = {
       <path d="M9 8h6m-6 4h6m-6 4h4" />
     </>
   ),
+  Academy: (
+    <>
+      <path d="m2 9 10-5 10 5-10 5L2 9Z" />
+      <path d="M6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5" />
+      <path d="M22 9v6" />
+    </>
+  ),
   Gov: (
     <>
       <path d="M12 3 4 6v5c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6l-8-3Z" />
@@ -80,6 +87,10 @@ const GOV_TABS: { href: string; label: string; tab?: string }[] = [
   { href: "/gov/send", label: "Send" },
 ];
 
+// The Academy link is only for Saplings and the IA role. The server decides
+// (/api/academy/access); the result is remembered for the rest of the visit.
+let academyAllowedCache: boolean | null = null;
+
 function TopMenuInner({
   staff,
   restricted = false,
@@ -90,6 +101,7 @@ function TopMenuInner({
   owner?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [academy, setAcademy] = useState<boolean>(academyAllowedCache ?? false);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -98,6 +110,23 @@ function TopMenuInner({
     pathname === "/gov" ||
     pathname.startsWith("/gov/") ||
     pathname.startsWith("/owner-security");
+
+  useEffect(() => {
+    if (academyAllowedCache !== null) return;
+    let cancelled = false;
+    fetch("/api/academy/access", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { allowed: false }))
+      .then((j: { allowed?: boolean }) => {
+        academyAllowedCache = !!j.allowed;
+        if (!cancelled) setAcademy(!!j.allowed);
+      })
+      .catch(() => {
+        if (!cancelled) setAcademy(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     setOpen(false);
@@ -126,6 +155,7 @@ function TopMenuInner({
     { href: "/", label: "Home", show: true },
     { href: "/bank", label: "Bank", show: true },
     { href: "/requests", label: "Requests", show: !restricted },
+    { href: "/academy", label: "Academy", show: academy },
     { href: "/gov", label: "Gov", show: staff },
     { href: "/history", label: "History", show: true },
   ];
@@ -134,6 +164,7 @@ function TopMenuInner({
 
   async function logout() {
     setOpen(false);
+    academyAllowedCache = null;
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
     router.refresh();
