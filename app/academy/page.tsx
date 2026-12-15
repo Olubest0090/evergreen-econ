@@ -85,14 +85,17 @@ export default async function AcademyPage() {
         {exams.length === 0 ? (
           <p className="text-sm text-[var(--muted)]">No exams are open right now.</p>
         ) : (
-          <ul className="space-y-1 text-sm">
+          <div className="space-y-2">
             {exams.map((e) => (
-              <li key={e.id}>• {e.title}</li>
+              <a key={e.id} href={`/academy/exam/${e.id}`} className="btn-ghost w-full justify-between">
+                <span>{e.title}</span>
+                <span aria-hidden="true">→</span>
+              </a>
             ))}
-          </ul>
+          </div>
         )}
         <p className="mt-2 text-[10.5px] text-[var(--muted)]">
-          Taking exams on the site is coming next. Until then, use /academy exam in Discord.
+          IA marks every exam by hand. You get your result by DM and here under My progress.
         </p>
       </section>
 
