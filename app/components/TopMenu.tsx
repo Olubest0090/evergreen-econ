@@ -87,9 +87,22 @@ const GOV_TABS: { href: string; label: string; tab?: string }[] = [
   { href: "/gov/send", label: "Send" },
 ];
 
-// The Academy link is only for Saplings and the IA role. The server decides
-// (/api/academy/access); the result is remembered for the rest of the visit.
-let academyAllowedCache: boolean | null = null;
+/** Academy sub-menu. Members get Overview; IA also get the staff tabs. */
+const ACADEMY_MEMBER_TABS: { href: string; label: string }[] = [
+  { href: "/academy", label: "Overview" },
+];
+const ACADEMY_IA_TABS: { href: string; label: string; tab: string }[] = [
+  { href: "/academy/admin?tab=subjects", label: "Subjects", tab: "subjects" },
+  { href: "/academy/admin?tab=materials", label: "Materials", tab: "materials" },
+  { href: "/academy/admin?tab=questions", label: "Questions", tab: "questions" },
+  { href: "/academy/admin?tab=exams", label: "Exams", tab: "exams" },
+  { href: "/academy/admin?tab=grading", label: "Grading", tab: "grading" },
+];
+
+// The Academy link is only for Saplings and the IA roles. The server decides
+// (/api/academy/access); the answer is remembered for the rest of the visit.
+type AcademyAccessState = { allowed: boolean; ia: boolean };
+let academyCache: AcademyAccessState | null = null;
 
 function TopMenuInner({
   staff,
@@ -101,7 +114,7 @@ function TopMenuInner({
   owner?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [academy, setAcademy] = useState<boolean>(academyAllowedCache ?? false);
+  const [academy, setAcademy] = useState<AcademyAccessState>(academyCache ?? { allowed: false, ia: false });
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -110,18 +123,19 @@ function TopMenuInner({
     pathname === "/gov" ||
     pathname.startsWith("/gov/") ||
     pathname.startsWith("/owner-security");
+  const onAcademy = pathname === "/academy" || pathname.startsWith("/academy/");
 
   useEffect(() => {
-    if (academyAllowedCache !== null) return;
+    if (academyCache !== null) return;
     let cancelled = false;
     fetch("/api/academy/access", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : { allowed: false }))
-      .then((j: { allowed?: boolean }) => {
-        academyAllowedCache = !!j.allowed;
-        if (!cancelled) setAcademy(!!j.allowed);
+      .then((r) => (r.ok ? r.json() : { allowed: false, ia: false }))
+      .then((j: { allowed?: boolean; ia?: boolean }) => {
+        academyCache = { allowed: !!j.allowed, ia: !!j.ia };
+        if (!cancelled) setAcademy(academyCache);
       })
       .catch(() => {
-        if (!cancelled) setAcademy(false);
+        if (!cancelled) setAcademy({ allowed: false, ia: false });
       });
     return () => {
       cancelled = true;
@@ -155,16 +169,17 @@ function TopMenuInner({
     { href: "/", label: "Home", show: true },
     { href: "/bank", label: "Bank", show: true },
     { href: "/requests", label: "Requests", show: !restricted },
-    { href: "/academy", label: "Academy", show: academy },
+    { href: "/academy", label: "Academy", show: academy.allowed },
     { href: "/gov", label: "Gov", show: staff },
     { href: "/history", label: "History", show: true },
   ];
 
   const currentGovTab = searchParams.get("tab") || "overview";
+  const currentAcademyTab = searchParams.get("tab") || "subjects";
 
   async function logout() {
     setOpen(false);
-    academyAllowedCache = null;
+    academyCache = null;
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
     router.refresh();
@@ -179,12 +194,25 @@ function TopMenuInner({
     return pathname === href || pathname.startsWith(href + "/");
   }
 
+  function isAcademyActive(href: string, tab?: string) {
+    if (tab) {
+      if (pathname.startsWith("/academy/admin/grade")) return tab === "grading";
+      return pathname === "/academy/admin" && currentAcademyTab === tab;
+    }
+    // Overview: the member pages (page itself, exams, sessions)
+    return !pathname.startsWith("/academy/admin");
+  }
+
   const linkClass = (on: boolean) =>
     `flex items-center gap-3 rounded-xl px-3.5 py-3 text-[15px] transition-all ${
       on
         ? "bg-[rgba(52,211,153,0.12)] font-semibold text-[var(--accent)] shadow-[inset_0_0_0_1px_rgba(52,211,153,0.25)]"
         : "text-[var(--text)] hover:bg-white/5"
     }`;
+
+  const dot = (
+    <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]" />
+  );
 
   return (
     <>
@@ -232,7 +260,7 @@ function TopMenuInner({
       >
         <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
           <span className="text-sm font-semibold tracking-wide text-[var(--muted)]">
-            {onGov ? "Gov menu" : "Menu"}
+            {onGov ? "Gov menu" : onAcademy ? "Academy menu" : "Menu"}
           </span>
           <button
             type="button"
@@ -252,9 +280,7 @@ function TopMenuInner({
               <Link href="/" className={linkClass(pathname === "/")}>
                 <Icon name="Home" />
                 <span>Home</span>
-                {pathname === "/" && (
-                  <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]" />
-                )}
+                {pathname === "/" && dot}
               </Link>
 
               <p className="mb-1 mt-3 px-3.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
@@ -267,9 +293,7 @@ function TopMenuInner({
                   <Link key={href} href={href} className={linkClass(on)}>
                     <Icon name="Tab" />
                     <span>{label}</span>
-                    {on && (
-                      <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]" />
-                    )}
+                    {on && dot}
                   </Link>
                 );
               })}
@@ -281,10 +305,48 @@ function TopMenuInner({
                 >
                   <Icon name="Tab" />
                   <span>Security</span>
-                  {pathname.startsWith("/owner-security") && (
-                    <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]" />
-                  )}
+                  {pathname.startsWith("/owner-security") && dot}
                 </Link>
+              )}
+            </>
+          ) : onAcademy ? (
+            <>
+              <Link href="/" className={linkClass(false)}>
+                <Icon name="Home" />
+                <span>Home</span>
+              </Link>
+
+              <p className="mb-1 mt-3 px-3.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                Academy
+              </p>
+
+              {ACADEMY_MEMBER_TABS.map(({ href, label }) => {
+                const on = isAcademyActive(href);
+                return (
+                  <Link key={href} href={href} className={linkClass(on)}>
+                    <Icon name="Academy" />
+                    <span>{label}</span>
+                    {on && dot}
+                  </Link>
+                );
+              })}
+
+              {academy.ia && (
+                <>
+                  <p className="mb-1 mt-3 px-3.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                    IA tools
+                  </p>
+                  {ACADEMY_IA_TABS.map(({ href, label, tab }) => {
+                    const on = isAcademyActive(href, tab);
+                    return (
+                      <Link key={href} href={href} className={linkClass(on)}>
+                        <Icon name="Tab" />
+                        <span>{label}</span>
+                        {on && dot}
+                      </Link>
+                    );
+                  })}
+                </>
               )}
             </>
           ) : (
@@ -298,9 +360,7 @@ function TopMenuInner({
                     <span>
                       {label === "History" ? "Transaction history" : label}
                     </span>
-                    {on && (
-                      <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]" />
-                    )}
+                    {on && dot}
                   </Link>
                 );
               })
