@@ -1,0 +1,308 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, Suspense } from "react";
+
+const icons: Record<string, React.ReactNode> = {
+  Home: <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />,
+  Bank: (
+    <>
+      <path d="M3 9h18L12 3 3 9Z" />
+      <path d="M4 10h16M5 10v9m4-9v9m6-9v9m4-9v9M3 20h18" />
+    </>
+  ),
+  Requests: (
+    <>
+      <rect x="5" y="3" width="14" height="18" rx="2" />
+      <path d="M9 8h6m-6 4h6m-6 4h4" />
+    </>
+  ),
+  Gov: (
+    <>
+      <path d="M12 3 4 6v5c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6l-8-3Z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  History: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
+  "Log out": (
+    <>
+      <path d="M10 17l5-5-5-5m5 5H3" />
+      <path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" />
+    </>
+  ),
+  Tab: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <path d="M4 9h16" />
+    </>
+  ),
+};
+
+function Icon({ name }: { name: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      {icons[name] ?? icons.Tab}
+    </svg>
+  );
+}
+
+/** Gov top-row tabs (same set that used to be the horizontal pills). */
+const GOV_TABS: { href: string; label: string; tab?: string }[] = [
+  { href: "/gov?tab=overview", label: "Overview", tab: "overview" },
+  { href: "/gov?tab=requests", label: "Requests", tab: "requests" },
+  { href: "/gov?tab=withdrawals", label: "Withdrawals", tab: "withdrawals" },
+  { href: "/gov?tab=members", label: "Members", tab: "members" },
+  { href: "/gov?tab=import", label: "Import", tab: "import" },
+  { href: "/gov?tab=grants", label: "Grants", tab: "grants" },
+  { href: "/gov?tab=audit", label: "Audit", tab: "audit" },
+  { href: "/gov?tab=warchest", label: "Warchest", tab: "warchest" },
+  { href: "/gov?tab=roles", label: "Roles", tab: "roles" },
+  { href: "/gov?tab=log", label: "Log", tab: "log" },
+  { href: "/gov?tab=offshore", label: "Offshore", tab: "offshore" },
+  { href: "/gov/disburse", label: "Disburse" },
+  { href: "/gov/send", label: "Send" },
+];
+
+function TopMenuInner({
+  staff,
+  restricted = false,
+  owner = false,
+}: {
+  staff: boolean;
+  restricted?: boolean;
+  owner?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const onGov =
+    pathname === "/gov" ||
+    pathname.startsWith("/gov/") ||
+    pathname.startsWith("/owner-security");
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname, searchParams]);
+
+  useEffect(() => {
+    if (open) {
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = prev;
+      };
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const mainItems: { href: string; label: string; show: boolean }[] = [
+    { href: "/", label: "Home", show: true },
+    { href: "/bank", label: "Bank", show: true },
+    { href: "/requests", label: "Requests", show: !restricted },
+    { href: "/gov", label: "Gov", show: staff },
+    { href: "/history", label: "History", show: true },
+  ];
+
+  const currentGovTab = searchParams.get("tab") || "overview";
+
+  async function logout() {
+    setOpen(false);
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/login");
+    router.refresh();
+  }
+
+  function isActive(href: string, tab?: string) {
+    if (href === "/") return pathname === "/";
+    if (href.startsWith("/gov?")) {
+      return pathname === "/gov" && currentGovTab === (tab || "overview");
+    }
+    if (href === "/gov") return pathname === "/gov" || pathname.startsWith("/gov/");
+    return pathname === href || pathname.startsWith(href + "/");
+  }
+
+  const linkClass = (on: boolean) =>
+    `flex items-center gap-3 rounded-xl px-3.5 py-3 text-[15px] transition-all ${
+      on
+        ? "bg-[rgba(52,211,153,0.12)] font-semibold text-[var(--accent)] shadow-[inset_0_0_0_1px_rgba(52,211,153,0.25)]"
+        : "text-[var(--text)] hover:bg-white/5"
+    }`;
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={open ? "Close menu" : "Open menu"}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="relative z-50 flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[rgba(15,33,25,0.9)] shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8)] backdrop-blur-md transition-all duration-300 hover:border-[var(--accent)] hover:shadow-[0_0_20px_-6px_rgba(52,211,153,0.5)] active:scale-95"
+      >
+        <span className="relative flex h-4 w-5 flex-col justify-between">
+          <span
+            className={`block h-[2px] w-full origin-center rounded-full bg-[var(--accent)] transition-all duration-300 ${
+              open ? "translate-y-[7px] rotate-45" : ""
+            }`}
+          />
+          <span
+            className={`block h-[2px] w-full rounded-full bg-[var(--text)] transition-all duration-300 ${
+              open ? "scale-x-0 opacity-0" : "opacity-80"
+            }`}
+          />
+          <span
+            className={`block h-[2px] w-full origin-center rounded-full bg-[var(--accent)] transition-all duration-300 ${
+              open ? "-translate-y-[7px] -rotate-45" : ""
+            }`}
+          />
+        </span>
+      </button>
+
+      <div
+        className={`fixed inset-0 z-40 bg-black/55 backdrop-blur-sm transition-opacity duration-300 ${
+          open ? "opacity-100" : "pointer-events-none opacity-0"
+        }`}
+        onClick={() => setOpen(false)}
+        aria-hidden="true"
+      />
+
+      <aside
+        className={`fixed bottom-0 right-0 top-0 z-40 flex w-[min(300px,86vw)] flex-col border-l border-[var(--border)] bg-[rgba(6,18,13,0.97)] shadow-[-20px_0_50px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl transition-transform duration-300 ease-out ${
+          open ? "translate-x-0" : "translate-x-full"
+        }`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Navigation menu"
+      >
+        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
+          <span className="text-sm font-semibold tracking-wide text-[var(--muted)]">
+            {onGov ? "Gov menu" : "Menu"}
+          </span>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="rounded-lg p-1.5 text-[var(--muted)] transition-colors hover:bg-white/5 hover:text-[var(--text)]"
+            aria-label="Close"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
+          {onGov ? (
+            <>
+              <Link href="/" className={linkClass(pathname === "/")}>
+                <Icon name="Home" />
+                <span>Home</span>
+                {pathname === "/" && (
+                  <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]" />
+                )}
+              </Link>
+
+              <p className="mb-1 mt-3 px-3.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                Econ gov
+              </p>
+
+              {GOV_TABS.map(({ href, label, tab }) => {
+                const on = isActive(href, tab);
+                return (
+                  <Link key={href} href={href} className={linkClass(on)}>
+                    <Icon name="Tab" />
+                    <span>{label}</span>
+                    {on && (
+                      <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]" />
+                    )}
+                  </Link>
+                );
+              })}
+
+              {owner && (
+                <Link
+                  href="/owner-security"
+                  className={linkClass(pathname.startsWith("/owner-security"))}
+                >
+                  <Icon name="Tab" />
+                  <span>Security</span>
+                  {pathname.startsWith("/owner-security") && (
+                    <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]" />
+                  )}
+                </Link>
+              )}
+            </>
+          ) : (
+            mainItems
+              .filter((i) => i.show)
+              .map(({ href, label }) => {
+                const on = isActive(href);
+                return (
+                  <Link key={href} href={href} className={linkClass(on)}>
+                    <Icon name={label === "History" ? "History" : label} />
+                    <span>
+                      {label === "History" ? "Transaction history" : label}
+                    </span>
+                    {on && (
+                      <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]" />
+                    )}
+                  </Link>
+                );
+              })
+          )}
+        </nav>
+
+        <div className="border-t border-[var(--border)] p-3">
+          <button
+            type="button"
+            onClick={logout}
+            className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-[15px] text-[var(--muted)] transition-colors hover:bg-[rgba(251,113,133,0.08)] hover:text-[var(--danger)]"
+          >
+            <Icon name="Log out" />
+            <span>Log out</span>
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+export default function TopMenu(props: {
+  staff: boolean;
+  restricted?: boolean;
+  owner?: boolean;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="h-11 w-11 rounded-xl border border-[var(--border)] bg-[rgba(15,33,25,0.9)]" />
+      }
+    >
+      <TopMenuInner {...props} />
+    </Suspense>
+  );
+}

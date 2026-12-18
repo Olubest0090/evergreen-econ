@@ -55,6 +55,7 @@ type Payload = {
   recentFails: FailRow[];
   recentLogs: LogRow[];
   adminActions: AdminRow[];
+  names?: Record<string, string>;
   ipRules?: {
     id: number;
     ip_address: string;
@@ -213,6 +214,9 @@ export default function SecurityClient() {
     );
   }
 
+  const who = (id: string | null | undefined) =>
+    id ? (data.names?.[id] ?? id) : "";
+
   return (
     <main className="mx-auto min-h-screen max-w-4xl space-y-3 px-3 pb-16 pt-4 text-sm">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -331,7 +335,7 @@ export default function SecurityClient() {
                     <span className="text-[var(--muted)]">{when(f.created_at)}</span>
                   </div>
                   <div className="font-mono text-[var(--muted)]">
-                    IP {f.ip_address || "—"} · Discord {f.discord_id || "—"}
+                    IP {f.ip_address || "—"} · Discord {who(f.discord_id) || "—"}
                   </div>
                 </li>
               ))}
@@ -357,7 +361,7 @@ export default function SecurityClient() {
                     <span className="text-[var(--muted)]">{when(e.created_at)}</span>
                   </div>
                   <div className="text-[var(--muted)]">
-                    {e.path || "—"} · IP {e.ip_address || "—"} · {e.discord_id || ""}
+                    {e.path || "—"} · IP {e.ip_address || "—"} · {who(e.discord_id)}
                   </div>
                 </li>
               ))}
@@ -395,7 +399,7 @@ export default function SecurityClient() {
                   <span className="font-semibold">{a.action.replaceAll("_", " ")}</span>
                   <span className="text-[var(--muted)]">{when(a.created_at)}</span>
                 </div>
-                <div className="text-[var(--muted)]">by {a.actor_discord_id || "?"}</div>
+                <div className="text-[var(--muted)]">by {who(a.actor_discord_id) || "?"}</div>
               </li>
             ))}
           </ul>

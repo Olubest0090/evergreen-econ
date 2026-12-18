@@ -1,0 +1,13 @@
+Grant repay runs automatically — no manual sync needed.
+
+cronjob.org (recommended every 10–15 minutes; PnW tax is every turn ~2h):
+
+URL:  https://evergreen-econ.vercel.app/api/cron/grant-repay
+Method: GET
+Header: Authorization: Bearer YOUR_CRON_SECRET
+
+Same CRON_SECRET as bank-deposits.
+
+When a member's grant bar hits 100%:
+- Discord ping in grant channel (econ role)
+- Optional auto-move to Default tax ID (Gov → Grants settings)

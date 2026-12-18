@@ -68,6 +68,22 @@ export async function GET() {
     supa.from("econ_audit_log").select("id, actor_discord_id, action, details, created_at").order("created_at", { ascending: false }).limit(40),
   ]);
 
+  const idSet = new Set<string>();
+  for (const r of recentEvents ?? []) if (r.discord_id) idSet.add(String(r.discord_id));
+  for (const r of recentFails ?? []) if (r.discord_id) idSet.add(String(r.discord_id));
+  for (const r of adminActions ?? []) if (r.actor_discord_id) idSet.add(String(r.actor_discord_id));
+
+  const names: Record<string, string> = {};
+  if (idSet.size) {
+    const { data: mems } = await supa
+      .from("econ_members")
+      .select("discord_id, discord_username")
+      .in("discord_id", [...idSet]);
+    for (const m of mems ?? []) {
+      if (m.discord_username) names[String(m.discord_id)] = String(m.discord_username);
+    }
+  }
+
   const { data: failRows } = await supa
     .from("econ_login_attempts")
     .select("ip_address")
@@ -144,6 +160,7 @@ export async function GET() {
       alerts: financialAlerts,
     },
     ipRules,
+    names,
   });
 }
 
