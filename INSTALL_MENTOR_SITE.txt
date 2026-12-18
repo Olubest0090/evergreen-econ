@@ -1,8 +1,0 @@
-EVERGREEN MENTOR UPGRADE (website Academy tutor)
-
-1. cd ~/evergreen-econ   (use your website folder name)
-2. unzip -o ~/storage/downloads/evergreen-site-mentor.zip
-3. python apply_mentor_patch_site.py
-4. git add -A && git commit -m "Mentor tutor voice" && git push
-
-Undo: cp lib/academyTutor.ts.bak_mentor lib/academyTutor.ts
