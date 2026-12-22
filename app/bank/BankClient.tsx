@@ -100,6 +100,12 @@ export default function BankClient({ balances, staff }: { balances: Record<strin
         }
         await load();
         setTimeout(() => window.location.reload(), 1500);
+      } else if (tag === "IGNORE") {
+        setMsg(
+          json.message ||
+            "IGNORE recorded and marked sent (no approval needed)."
+        );
+        await load();
       } else {
         setMsg(
           "GRANT queued for staff. When they approve, it sends from offshore automatically (does not deduct your deposit balance)."
@@ -158,7 +164,7 @@ export default function BankClient({ balances, staff }: { balances: Record<strin
         <p className="mb-2 text-[11px] text-[var(--muted)]">
           <strong>DEPOSIT</strong> deducts your site balance and pays from offshore automatically.
           {staff
-            ? " GRANT does not deduct your deposit balance — it is queued for staff approval. IGNORE is for internal gov records."
+            ? " GRANT does not deduct your deposit balance — it is queued for staff approval. IGNORE is for internal gov records and is marked sent immediately (no approval)."
             : ""}
         </p>
         <div className="mb-3 grid grid-cols-2 gap-2">

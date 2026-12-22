@@ -361,17 +361,23 @@ export async function POST(req: Request) {
     );
   }
 
-  // GRANT / IGNORE: still need staff approval (no auto-send)
+  // GRANT still needs staff approval (no auto-send).
+  // IGNORE is staff-only internal bookkeeping — complete immediately.
+  const initialStatus = tag === "IGNORE" ? "sent" : "pending_approval";
+
   const { data: ins, error: insErr } = await db()
     .from("econ_withdrawals")
     .insert({
       member_id: me.id,
       amounts,
-      status: "pending_approval",
+      status: initialStatus,
       recipient_nation_id: recipientRaw ? Number(recipientRaw) : me.nationId,
       recipient_is_self: !recipientRaw || Number(recipientRaw) === me.nationId,
       tag,
       error: null,
+      ...(tag === "IGNORE"
+        ? { sent_at: new Date().toISOString() }
+        : {}),
     })
     .select("id, status")
     .maybeSingle();
@@ -386,6 +392,31 @@ export async function POST(req: Request) {
       { status: 500 }
     );
   }
+
+  if (tag === "IGNORE") {
+    try {
+      await db().from("econ_audit_log").insert({
+        actor_discord_id: me.discordId,
+        action: "withdrawal_ignore_auto_sent",
+        details: {
+          withdrawal: ins?.id,
+          amounts,
+          recipient: recipientRaw ? Number(recipientRaw) : me.nationId,
+          tag: "IGNORE",
+        },
+      });
+    } catch (e) {
+      console.error("ignore audit log:", e);
+    }
+    return NextResponse.json({
+      ok: true,
+      status: "sent",
+      tag: "IGNORE",
+      auto_send: true,
+      message: "IGNORE recorded and marked sent (no approval needed for staff).",
+    });
+  }
+
   if (tag === "GRANT" && ins?.id) {
     try {
       void notifyGrantWithdrawal({
