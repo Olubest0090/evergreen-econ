@@ -65,7 +65,7 @@ export default function GovClient({ owner }: { owner: boolean }) {
   const rawTab = searchParams.get("tab") as Tab | null;
   const tab: Tab = rawTab && TAB_KEYS.includes(rawTab) ? rawTab : "overview";
   function goTab(k: Tab) {
-    setSub(k === "withdrawals" ? "history" : "pending");
+    setSub("pending");
     setMsg("");
     const params = new URLSearchParams(searchParams.toString());
     params.set("tab", k);
@@ -251,10 +251,14 @@ export default function GovClient({ owner }: { owner: boolean }) {
     ["audit", "Audit"], ["warchest", "Warchest"], ["roles", "Roles"], ["log", "Log"], ["offshore", "Offshore"],
   ] as [Tab, string][]).filter(([k]) => allowed(k));
   const showSubs = tab === "requests" || tab === "withdrawals";
-  // Requests: pending (approve/deny) + history. Withdrawals are automatic — history only.
+  // Requests: pending + history. Withdrawals: pending approval, approved/to-send, history.
   const SUBS: [string, string][] =
     tab === "withdrawals"
-      ? [["history", "History"]]
+      ? [
+          ["pending", "Pending"],
+          ["approved", "To send"],
+          ["history", "History"],
+        ]
       : [["pending", "Pending"], ["history", "History"]];
 
   return (
@@ -426,7 +430,10 @@ export default function GovClient({ owner }: { owner: boolean }) {
           {wds?.map((w) => (
             <div key={w.id} className="card">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold">{who(w.econ_members)}</span>
+                <span className="font-semibold">
+                  {w.tag ? `[${w.tag}] ` : ""}
+                  {who(w.econ_members)}
+                </span>
                 <span className={`chip ${chipFor(w.status)}`}>{w.status.replace("_", " ")}</span>
               </div>
               <p className="mt-1">{describe(w.amounts)}</p>

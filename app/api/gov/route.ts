@@ -93,7 +93,7 @@ export async function GET(req: Request) {
     const states = status === "history" ? ["sent", "failed", "denied"] : status === "approved" ? ["approved", "sending"] : ["pending_approval"];
     const { data, error } = await supa
       .from("econ_withdrawals")
-      .select("id, amounts, status, requested_at, bank_ref, error, recipient_nation_id, recipient_is_self, econ_members(discord_username, nation_id, leader_name)")
+      .select("id, amounts, status, requested_at, bank_ref, error, recipient_nation_id, recipient_is_self, tag, econ_members(discord_username, nation_id, leader_name)")
       .in("status", states)
       .order("requested_at", { ascending: states[0] === "pending_approval" })
       .limit(60);
