@@ -5,6 +5,11 @@ import { getSessionEpoch } from "@/lib/securityCore";
 export const PERMS = ["requests", "withdrawals", "balances", "import", "rules", "members", "roles"] as const;
 export type Perm = (typeof PERMS)[number];
 
+/**
+ * Logged-in member. allianceId === null means Evergreen.
+ * staff is Evergreen-only and is always false when allianceId is set.
+ * protGov is only meaningful for protectorate members.
+ */
 export type Me = {
   id: string; // econ_members.id
   discordId: string;
@@ -15,6 +20,10 @@ export type Me = {
   staff: boolean;
   /** Saplings (restricted member roles): site access but no grant/warchest requests. */
   restricted: boolean;
+  /** null = Evergreen; set = registered protectorate alliance id */
+  allianceId: number | null;
+  /** Prot-only gov flag; never implies Evergreen staff. */
+  protGov: boolean;
 };
 
 export type Staff = Me & {
@@ -26,19 +35,24 @@ export type Staff = Me & {
   can: (p: Perm) => boolean;
 };
 
-/** Evergreen members only. Prot members (alliance_id set) are refused here; prot routes need their own check. */
-export async function getMe(): Promise<Me | null> {
-  const s = await readSession();
-  if (!s) return null;
-  // Phase 1: reject revoked sessions (epoch bumped on logout-all / force revoke)
-  const liveEpoch = await getSessionEpoch(s.discordId);
-  if (s.epoch < liveEpoch) return null;
-  const { data } = await db()
-    .from("econ_members")
-    .select("id, discord_id, discord_username, nation_id, nation_name, leader_name, status, restricted, alliance_id")
-    .eq("discord_id", s.discordId)
-    .maybeSingle();
-  if (!data || data.status !== "active" || data.alliance_id != null) return null;
+type MemberRow = {
+  id: string;
+  discord_id: string | number;
+  discord_username: string;
+  nation_id: number | string;
+  nation_name: string | null;
+  leader_name: string | null;
+  status: string;
+  restricted?: boolean | null;
+  alliance_id?: number | string | null;
+  prot_gov?: boolean | null;
+};
+
+function rowToMe(data: MemberRow, sessionStaff: boolean): Me {
+  const raw = data.alliance_id;
+  const allianceId =
+    raw == null || raw === "" ? null : Number(raw);
+  const isProt = allianceId != null && Number.isFinite(allianceId) && allianceId > 0;
   return {
     id: data.id,
     discordId: String(data.discord_id),
@@ -46,12 +60,58 @@ export async function getMe(): Promise<Me | null> {
     nationId: Number(data.nation_id),
     nationName: data.nation_name,
     leaderName: data.leader_name,
-    staff: s.staff,
+    // Never treat prot members as Evergreen staff
+    staff: isProt ? false : sessionStaff,
     restricted: !!data.restricted,
+    allianceId: isProt ? allianceId : null,
+    protGov: isProt ? !!data.prot_gov : false,
   };
 }
 
-/** An econ staff member with their permissions. No row in econ_staff means full access. */
+async function loadMemberByDiscord(discordId: string): Promise<MemberRow | null> {
+  const { data } = await db()
+    .from("econ_members")
+    .select(
+      "id, discord_id, discord_username, nation_id, nation_name, leader_name, status, restricted, alliance_id, prot_gov"
+    )
+    .eq("discord_id", discordId)
+    .maybeSingle();
+  return (data as MemberRow | null) ?? null;
+}
+
+/**
+ * Any active member (Evergreen or protectorate).
+ * Use this for member-facing pages: home, bank, requests, withdrawals, history.
+ */
+export async function getAnyMe(): Promise<Me | null> {
+  const s = await readSession();
+  if (!s) return null;
+  const liveEpoch = await getSessionEpoch(s.discordId);
+  if (s.epoch < liveEpoch) return null;
+  const data = await loadMemberByDiscord(s.discordId);
+  if (!data || data.status !== "active") return null;
+  return rowToMe(data, s.staff);
+}
+
+/**
+ * Evergreen members only. Prot members (alliance_id set) are refused here.
+ * Prefer getAnyMe() for shared member UI; keep getMe() for Evergreen-only surfaces
+ * and for requireStaff.
+ */
+export async function getMe(): Promise<Me | null> {
+  const me = await getAnyMe();
+  if (!me || me.allianceId != null) return null;
+  return me;
+}
+
+/** Protectorate member only (alliance_id set). */
+export async function getProtMe(): Promise<Me | null> {
+  const me = await getAnyMe();
+  if (!me || me.allianceId == null) return null;
+  return me;
+}
+
+/** Evergreen staff only. Prot users never pass this check. */
 export async function requireStaff(): Promise<Staff | null> {
   const me = await getMe();
   if (!me || !me.staff) return null;
@@ -69,4 +129,24 @@ export async function requireStaff(): Promise<Staff | null> {
     canManageRoles: isHead || (heads ?? 0) === 0,
     can: (p: Perm) => perms === null || perms.includes(p),
   };
+}
+
+/**
+ * Protectorate gov for the caller's own alliance.
+ * Never grants Evergreen staff powers or access to Evergreen settings/keys/offshore.
+ */
+export async function requireProtGov(): Promise<Me | null> {
+  const me = await getProtMe();
+  if (!me || !me.protGov) return null;
+  return me;
+}
+
+/** True when this member belongs to Evergreen (not a prot). */
+export function isEvergreen(me: Me): boolean {
+  return me.allianceId == null;
+}
+
+/** True when this member belongs to a registered protectorate. */
+export function isProt(me: Me): boolean {
+  return me.allianceId != null;
 }

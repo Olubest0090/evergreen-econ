@@ -1,4 +1,4 @@
--- Prot program, part 1. Safe to run more than once.
+-- Prot program. Safe to run more than once.
 create table if not exists public.econ_prots (
   alliance_id bigint primary key check (alliance_id > 0),
   name text not null,
@@ -7,8 +7,13 @@ create table if not exists public.econ_prots (
 );
 alter table public.econ_prots enable row level security;
 
--- null = Evergreen. Used once prot login is added.
+-- null = Evergreen. Set for registered protectorate members on login.
 alter table public.econ_members add column if not exists alliance_id bigint;
+
+-- Prot-only gov role. Never implies Evergreen staff.
+alter table public.econ_members add column if not exists prot_gov boolean not null default false;
+
+create index if not exists econ_members_alliance_idx on public.econ_members (alliance_id);
 
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'service_role') then

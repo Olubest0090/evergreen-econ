@@ -1,0 +1,6 @@
+EVERGREEN TUTOR FIX
+cd ~/evergreen-econ
+unzip -o ~/storage/downloads/evergreen-tutor-noguess.zip
+python apply_no_guessing_site.py
+git add lib/academyTutor.ts && git commit -m 'Tutor: no guessing game terms' && git push
+Undo: cp lib/academyTutor.ts.bak_noguess lib/academyTutor.ts

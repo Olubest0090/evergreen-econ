@@ -5,6 +5,7 @@ import { exchangeCode, fetchGuildMember, fetchUser, normName } from "@/lib/disco
 import { fetchAllianceNations } from "@/lib/pnw";
 import { syncBankrecs } from "@/lib/bankrecs";
 import { claimLocutusPendingForNation } from "@/lib/locutusPending";
+import { listProtAllianceIds } from "@/lib/prot";
 import {
   clientIp,
   isLoginRateLimited,
@@ -79,31 +80,45 @@ export async function GET(req: Request) {
       console.warn("login exception: treating as in-server", user.id, user.username);
       guildMember = { roles: [], via: "user" as const };
     }
-    if (!guildMember) return fail("not_in_server");
 
-    const staff = (roleCfg.role_ids ?? []).some((id) => guildMember!.roles.includes(String(id)));
-    // Saplings role: same login authority as bloom, but restricted (no grant/warchest requests).
-    // If user has saplings, it overrides bloom → restricted = true.
-    const isSapling = (saplingCfg.role_ids ?? []).some((id) =>
-      guildMember!.roles.includes(String(id))
-    );
+    // Staff / member roles only apply when the user is in Evergreen's Discord guild.
+    // Prot members do not need Evergreen Discord membership.
+    const staffFromRoles =
+      !!guildMember &&
+      (roleCfg.role_ids ?? []).some((id) => guildMember!.roles.includes(String(id)));
+    const isSapling =
+      !!guildMember &&
+      (saplingCfg.role_ids ?? []).some((id) => guildMember!.roles.includes(String(id)));
     let isMember =
-      (memberCfg.role_ids ?? []).some((id) => guildMember!.roles.includes(String(id))) ||
+      (!!guildMember &&
+        (memberCfg.role_ids ?? []).some((id) => guildMember!.roles.includes(String(id)))) ||
       isSapling;
-    if (!staff && !isMember && isException) {
+    if (!staffFromRoles && !isMember && isException && guildMember) {
       console.warn("login exception: granting member access", user.id, user.username);
       isMember = true;
     }
 
-    // Allowed in-game alliances: main Evergreen + configured offshore (fallback 15718)
+    // Allowed in-game alliances: main Evergreen + configured offshore + registered prots
     const offshoreId = Number(offshore.offshore_alliance_id || 0) || 15718;
-    const allianceIds = [
+    let protIds: number[] = [];
+    try {
+      protIds = await listProtAllianceIds();
+    } catch (e) {
+      console.error("listProtAllianceIds failed:", e);
+    }
+    const evergreenIds = [
       ...new Set(
         [Number(alliance.alliance_id), offshoreId].filter((n) => Number.isFinite(n) && n > 0)
       ),
     ];
+    const allianceIds = [...new Set([...evergreenIds, ...protIds])];
 
-    const nationGroups = await Promise.all(allianceIds.map((id) => fetchAllianceNations(id)));
+    const nationGroups = await Promise.all(
+      allianceIds.map(async (id) => {
+        const list = await fetchAllianceNations(id);
+        return list.map((n) => ({ ...n, _allianceId: id }));
+      })
+    );
     const nations = nationGroups.flat();
 
     const mine = normName(user.username);
@@ -113,19 +128,92 @@ export async function GET(req: Request) {
       const d = normName(nation.discord);
       return d === mine || (mineGlobal && d === mineGlobal);
     });
-    if (matches.length === 0) return fail("no_nation");
+    if (matches.length === 0) {
+      // If no nation match and not in Evergreen Discord → not_in_server or no_nation
+      if (!guildMember) return fail("not_in_server");
+      return fail("no_nation");
+    }
     if (matches.length > 1) return fail("ambiguous");
     const nation = matches[0];
     if ((nation.alliance_position || "").toUpperCase() === "APPLICANT") {
       return fail("not_in_alliance");
     }
 
-    // In main or offshore AA → allowed even without Discord Member role
-    // (role still preferred for staff; exceptions already handled)
-    const inAllowedAlliance = true; // matched from allowed alliance list above
-    if (!staff && !isMember && !inAllowedAlliance) return fail("not_member");
-    // If they have no member role but nation is in AA, still log them in as member
-    if (!staff && !isMember && inAllowedAlliance) {
+    // Prefer Evergreen/offshore when a nation appears under both (should not happen)
+    const nationAllianceId: number | null = (() => {
+      const aid = Number(nation._allianceId);
+      if (!Number.isFinite(aid) || aid <= 0) return null;
+      if (evergreenIds.includes(aid)) return aid;
+      if (protIds.includes(aid)) return aid;
+      return null;
+    })();
+
+    const isProtMember =
+      nationAllianceId != null &&
+      protIds.includes(nationAllianceId) &&
+      !evergreenIds.includes(nationAllianceId);
+
+    // Evergreen path still requires Discord guild presence (or exception)
+    if (!isProtMember && !guildMember) return fail("not_in_server");
+
+    // Prot members: full members of a registered prot AA — no Evergreen Discord required
+    if (isProtMember && nationAllianceId != null) {
+      // Force non-staff session for prot users
+      const nationId = Number(nation.id);
+      const { data: existing } = await supa
+        .from("econ_members")
+        .select("id, status")
+        .or(`discord_id.eq.${user.id},nation_id.eq.${nationId}`)
+        .limit(5);
+      if (existing?.some((member) => member.status === "suspended")) return fail("suspended");
+
+      const { error } = await supa.from("econ_members").upsert(
+        {
+          discord_id: user.id,
+          discord_username: user.username,
+          nation_id: nationId,
+          nation_name: nation.nation_name,
+          leader_name: nation.leader_name,
+          staff: false,
+          restricted: false,
+          alliance_id: nationAllianceId,
+          status: "active",
+          last_login: new Date().toISOString(),
+        },
+        { onConflict: "nation_id" }
+      );
+      if (error) {
+        console.error("prot member upsert failed:", error.message);
+        return fail("server");
+      }
+
+      // Ensure staff flag stays false in DB even if row previously had staff
+      await supa
+        .from("econ_members")
+        .update({ staff: false, alliance_id: nationAllianceId })
+        .eq("nation_id", nationId);
+
+      const __epoch = await getSessionEpoch(user.id);
+      // Session staff bit must be false for prot users
+      await setSession(user.id, false, __epoch);
+      await recordLoginAttempt({ ip, discordId: user.id, success: true, reason: "ok_prot" });
+      void logSecurityEvent({
+        kind: "login_ok",
+        ip,
+        discordId: user.id,
+        path: "/api/auth/callback",
+        detail: { prot: nationAllianceId },
+      });
+
+      const response = NextResponse.redirect(new URL("/", origin));
+      response.cookies.delete("econ_oauth");
+      return response;
+    }
+
+    // ——— Evergreen / offshore path (existing behaviour) ———
+    const inAllowedAlliance = true;
+    if (!staffFromRoles && !isMember && !inAllowedAlliance) return fail("not_member");
+    if (!staffFromRoles && !isMember && inAllowedAlliance) {
       console.log(
         "login: alliance member without Discord Member role — allowing",
         user.id,
@@ -136,6 +224,7 @@ export async function GET(req: Request) {
       isMember = true;
     }
 
+    const staff = staffFromRoles;
     const nationId = Number(nation.id);
     const { data: existing } = await supa
       .from("econ_members")
@@ -153,6 +242,7 @@ export async function GET(req: Request) {
         leader_name: nation.leader_name,
         staff,
         restricted: isSapling,
+        alliance_id: null, // Evergreen
         status: "active",
         last_login: new Date().toISOString(),
       },

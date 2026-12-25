@@ -1,0 +1,42 @@
+Protectorate steps 1-3 patch
+===========================
+
+1) SQL (Railway / PostgREST):
+   Run sql/PROTS_PROT_GOV.sql (adds prot_gov + index).
+   If you never ran PROTS.sql, run sql/PROTS.sql instead.
+
+2) Copy files into the repo root, keeping paths:
+   lib/auth.ts
+   lib/prot.ts
+   app/api/auth/callback/route.ts
+   app/api/gov/route.ts
+   app/api/requests/route.ts
+   app/api/withdrawals/route.ts
+   app/api/sync/deposits/route.ts
+   app/page.tsx
+   app/bank/page.tsx
+   app/requests/page.tsx
+   app/history/page.tsx
+
+   From Termux, from the unzipped folder:
+     cp -r lib app sql /path/to/Evergreen-econ/
+
+3) Commit and push main.
+
+What this ships
+---------------
+- Login accepts full members of registered prot alliance IDs (not applicants).
+  Sets econ_members.alliance_id; session staff bit is always false for them.
+- getAnyMe() for member pages (home/bank/requests/withdrawals/history).
+  getMe() / requireStaff() stay Evergreen-only (alliance_id null + staff).
+  requireProtGov() for future prot gov UI (prot_gov column).
+- Evergreen gov request/withdrawal/member lists hide prot members.
+- Prot users never get the existing staff flag.
+
+Still TODO (step 4+)
+--------------------
+- Prot gov UI (approve own grants from prot deposit)
+- Evergreen gov prot list/detail + assign prot_gov
+- Loan inbox from prots
+- Menu link
+- Alliance-scoped deposit balance enforcement

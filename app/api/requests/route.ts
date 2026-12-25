@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/supabase";
-import { getMe } from "@/lib/auth";
+import { getAnyMe as getMe } from "@/lib/auth";
 import { cleanAmounts } from "@/lib/resources";
 import { notifyGrantRequest, notifyWarchestRequest } from "@/lib/discordNotify";
 

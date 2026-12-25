@@ -80,12 +80,17 @@ export async function GET(req: Request) {
     const states = status === "history" ? ["paid", "denied", "cancelled"] : status === "approved" ? ["approved"] : ["pending"];
     const { data, error } = await supa
       .from("econ_requests")
-      .select("id, kind, status, amounts, purpose, terms, decision_note, created_at, econ_members(discord_username, nation_id, leader_name)")
+      .select("id, kind, status, amounts, purpose, terms, decision_note, created_at, econ_members(discord_username, nation_id, leader_name, alliance_id)")
       .in("status", states)
       .order("created_at", { ascending: states[0] === "pending" })
-      .limit(60);
+      .limit(200);
     if (error) return NextResponse.json({ error: "Could not load requests" }, { status: 500 });
-    return NextResponse.json({ requests: data });
+    // Prot members' requests are handled by their own gov — never show on Evergreen gov
+    const requests = (data ?? []).filter((row) => {
+      const m = Array.isArray(row.econ_members) ? row.econ_members[0] : row.econ_members;
+      return m == null || m.alliance_id == null;
+    }).slice(0, 60);
+    return NextResponse.json({ requests });
   }
 
   if (a === "withdrawals") {
@@ -93,12 +98,16 @@ export async function GET(req: Request) {
     const states = status === "history" ? ["sent", "failed", "denied"] : status === "approved" ? ["approved", "sending"] : ["pending_approval"];
     const { data, error } = await supa
       .from("econ_withdrawals")
-      .select("id, amounts, status, requested_at, bank_ref, error, recipient_nation_id, recipient_is_self, tag, econ_members(discord_username, nation_id, leader_name)")
+      .select("id, amounts, status, requested_at, bank_ref, error, recipient_nation_id, recipient_is_self, tag, econ_members(discord_username, nation_id, leader_name, alliance_id)")
       .in("status", states)
       .order("requested_at", { ascending: states[0] === "pending_approval" })
-      .limit(60);
+      .limit(200);
     if (error) return NextResponse.json({ error: "Could not load withdrawals" }, { status: 500 });
-    return NextResponse.json({ withdrawals: data });
+    const withdrawals = (data ?? []).filter((row) => {
+      const m = Array.isArray(row.econ_members) ? row.econ_members[0] : row.econ_members;
+      return m == null || m.alliance_id == null;
+    }).slice(0, 60);
+    return NextResponse.json({ withdrawals });
   }
 
   if (a === "grants") {
@@ -152,7 +161,8 @@ export async function GET(req: Request) {
     const safe = q.replace(/[%(),]/g, " ").replace(/\s+/g, " ").trim();
     let query = supa
       .from("econ_members")
-      .select("id, discord_username, nation_id, nation_name, leader_name, status, last_login")
+      .select("id, discord_username, nation_id, nation_name, leader_name, status, last_login, alliance_id")
+      .is("alliance_id", null)
       .order("leader_name", { ascending: true })
       .limit(safe ? 200 : 100);
     if (safe) {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getMe } from "@/lib/auth";
+import { getAnyMe as getMe } from "@/lib/auth";
 import { syncBankrecs } from "@/lib/bankrecs";
 
 export const dynamic = "force-dynamic";

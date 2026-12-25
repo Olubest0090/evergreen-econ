@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/supabase";
-import { getMe, requireStaff } from "@/lib/auth";
+import { getAnyMe as getMe, requireStaff } from "@/lib/auth";
 import { cleanAmounts, LABEL } from "@/lib/resources";
 import { getSetting } from "@/lib/settings";
 import { bankWithdraw, type BankAmounts } from "@/lib/pnwBank";

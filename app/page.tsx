@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getMe } from "@/lib/auth";
+import { getAnyMe as getMe } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { fetchCities, fetchLatestMarketPrices } from "@/lib/pnw";
 import { RESOURCES, LABEL, fmt } from "@/lib/resources";
