@@ -12,7 +12,7 @@ export default async function RequestsPage() {
   return (
     <>
       <div className="mx-auto flex max-w-lg items-center justify-end px-4 pt-4">
-        <TopMenu staff={me.staff} restricted={me.restricted} />
+        <TopMenu staff={me.staff} restricted={me.restricted} protGov={me.protGov} />
       </div>
       <RequestsClient />
       <div className="px-4 pb-8 pt-2">

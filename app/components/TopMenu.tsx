@@ -109,10 +109,12 @@ function TopMenuInner({
   staff,
   restricted = false,
   owner = false,
+  protGov = false,
 }: {
   staff: boolean;
   restricted?: boolean;
   owner?: boolean;
+  protGov?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [academy, setAcademy] = useState<AcademyAccessState>(academyCache ?? { allowed: false, ia: false });
@@ -172,6 +174,7 @@ function TopMenuInner({
     { href: "/requests", label: "Requests", show: !restricted },
     { href: "/academy", label: "Academy", show: academy.allowed },
     { href: "/gov", label: "Gov", show: staff },
+    { href: "/prot/gov", label: "Prot gov", show: protGov && !staff },
     { href: "/history", label: "History", show: true },
   ];
 
@@ -191,7 +194,8 @@ function TopMenuInner({
     if (href.startsWith("/gov?")) {
       return pathname === "/gov" && currentGovTab === (tab || "overview");
     }
-    if (href === "/gov") return pathname === "/gov" || pathname.startsWith("/gov/");
+    if (href === "/gov") return pathname === "/gov" || (pathname.startsWith("/gov/") && !pathname.startsWith("/gov/prots") && pathname !== "/gov/prots");
+    if (href === "/prot/gov") return pathname.startsWith("/prot/gov");
     return pathname === href || pathname.startsWith(href + "/");
   }
 
@@ -387,6 +391,7 @@ export default function TopMenu(props: {
   staff: boolean;
   restricted?: boolean;
   owner?: boolean;
+  protGov?: boolean;
 }) {
   return (
     <Suspense

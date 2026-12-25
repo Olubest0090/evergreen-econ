@@ -98,7 +98,7 @@ export default async function HomePage() {
             {me.restricted && <span className="chip ml-2">sapling</span>}
           </p>
         </div>
-        <TopMenu staff={me.staff} restricted={me.restricted} />
+        <TopMenu staff={me.staff} restricted={me.restricted} protGov={me.protGov} />
       </header>
 
       <section className="card">

@@ -26,7 +26,7 @@ export default async function HistoryPage() {
             Your recent bank activity
           </p>
         </div>
-        <TopMenu staff={me.staff} restricted={me.restricted} />
+        <TopMenu staff={me.staff} restricted={me.restricted} protGov={me.protGov} />
       </header>
 
       <section className="card">

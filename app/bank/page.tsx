@@ -14,7 +14,7 @@ export default async function BankPage() {
   return (
     <>
       <div className="mx-auto flex max-w-lg items-center justify-end px-4 pt-4">
-        <TopMenu staff={me.staff} restricted={me.restricted} />
+        <TopMenu staff={me.staff} restricted={me.restricted} protGov={me.protGov} />
       </div>
       <BankClient balances={balances} staff={me.staff} />
       <div className="px-4 pb-8 pt-2">
