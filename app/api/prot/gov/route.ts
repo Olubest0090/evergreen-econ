@@ -1,12 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireProtGov } from "@/lib/auth";
 import { db } from "@/lib/supabase";
-import {
-  debitProtPool,
-  getProtDepositTotals,
-  getProtName,
-  payProtRequestFromDeposit,
-} from "@/lib/prot";
+import { getProtDepositTotals, getProtName, payProtRequestFromDeposit } from "@/lib/prot";
 import { cleanAmounts, isResource, parseAmount } from "@/lib/resources";
 
 export const dynamic = "force-dynamic";
@@ -181,7 +176,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  // ——— Request loan / grant / offshore transfer FROM Evergreen ———
+  // ——— Request loan / grant, or report an offshore transfer to Evergreen ———
   if (action === "request_evergreen") {
     const kindRaw = String(body.kind || "");
     const kind =
@@ -208,7 +203,8 @@ export async function POST(req: Request) {
       return fail("You already have 5 open requests to Evergreen", 429);
     }
 
-    // Save first, so funds are never held without a request to show for them
+    // Offshoring doesn't touch member balances. Once Evergreen confirms receipt,
+    // it raises what this prot's members can withdraw.
     const { data: ins, error } = await supa
       .from("econ_requests")
       .insert({
@@ -222,19 +218,6 @@ export async function POST(req: Request) {
     if (error || !ins?.id) {
       console.error("prot evergreen request:", error?.message);
       return fail("Could not save request", 500);
-    }
-
-    if (kind === "prot_offshore") {
-      const hold = await debitProtPool({
-        allianceId,
-        amounts,
-        actorDiscordId: gov.discordId,
-        note: `Offshore hold #${ins.id}`,
-      });
-      if ("error" in hold) {
-        await supa.from("econ_requests").update({ status: "cancelled" }).eq("id", ins.id);
-        return fail(hold.error);
-      }
     }
 
     await supa.from("econ_audit_log").insert({

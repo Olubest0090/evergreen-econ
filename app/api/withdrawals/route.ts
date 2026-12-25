@@ -10,6 +10,7 @@ import {
   flagLargeWithdrawal,
 } from "@/lib/financialSecurity";
 import { lockdownBlocks } from "@/lib/securityCore";
+import { getProtBacking } from "@/lib/protBacking";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -298,6 +299,30 @@ export async function POST(req: Request) {
       }
     } catch {
       /* column may not exist */
+    }
+
+    // Prot members can only draw on what their alliance has offshored to us.
+    // Checked after the withdrawal exists, so two at once can't both slip through.
+    if (me.allianceId != null) {
+      let blocked: string | null = null;
+      try {
+        const { available } = await getProtBacking(me.allianceId);
+        const short = Object.keys(amounts).find((k) => (available[k] ?? 0) < -0.001);
+        if (short || !withdrawalId) {
+          blocked = `Your alliance hasn't offshored enough ${(LABEL[short ?? ""] || short || "funds").toLowerCase()} to Evergreen yet`;
+        }
+      } catch (e) {
+        console.error("prot backing check:", e);
+        blocked = "Could not check your alliance's offshore total. Try again.";
+      }
+      if (blocked) {
+        if (withdrawalId) {
+          await db().from("econ_withdrawals").update({ status: "approved" }).eq("id", withdrawalId);
+          const refund = await refundDepositWithdrawal(me.id, amounts, withdrawalId, blocked);
+          if (!refund.ok) blocked += " (refund failed, contact econ)";
+        }
+        return NextResponse.json({ error: blocked }, { status: 400 });
+      }
     }
 
     void flagLargeWithdrawal({

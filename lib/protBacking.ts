@@ -1,0 +1,54 @@
+import { db } from "@/lib/supabase";
+
+export type Backing = {
+  offshored: Record<string, number>;
+  used: Record<string, number>;
+  available: Record<string, number>;
+};
+
+const add = (t: Record<string, number>, amounts: unknown) => {
+  for (const [k, v] of Object.entries((amounts ?? {}) as Record<string, number>)) {
+    t[k] = Math.round(((t[k] ?? 0) + (Number(v) || 0)) * 100) / 100;
+  }
+};
+
+/**
+ * What a prot may withdraw from Evergreen's offshore:
+ * confirmed offshore transfers minus what its members have already withdrawn.
+ * Throws on a read error so callers fail closed.
+ */
+export async function getProtBacking(allianceId: number): Promise<Backing> {
+  const supa = db();
+  const offshored: Record<string, number> = {};
+  const used: Record<string, number> = {};
+
+  const sent = await supa
+    .from("econ_requests")
+    .select("amounts")
+    .eq("kind", "prot_offshore")
+    .eq("status", "paid")
+    .like("purpose", `[Prot #${allianceId}]%`)
+    .limit(5000);
+  if (sent.error) throw new Error(sent.error.message);
+  for (const r of sent.data ?? []) add(offshored, r.amounts);
+
+  const members = await supa.from("econ_members").select("id").eq("alliance_id", allianceId);
+  if (members.error) throw new Error(members.error.message);
+  const ids = (members.data ?? []).map((m) => String(m.id));
+  if (ids.length) {
+    const wds = await supa
+      .from("econ_withdrawals")
+      .select("amounts")
+      .in("member_id", ids)
+      .not("status", "in", "(failed,denied,cancelled)")
+      .limit(10000);
+    if (wds.error) throw new Error(wds.error.message);
+    for (const w of wds.data ?? []) add(used, w.amounts);
+  }
+
+  const available: Record<string, number> = {};
+  for (const k of new Set([...Object.keys(offshored), ...Object.keys(used)])) {
+    available[k] = Math.round(((offshored[k] ?? 0) - (used[k] ?? 0)) * 100) / 100;
+  }
+  return { offshored, used, available };
+}

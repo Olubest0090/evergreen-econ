@@ -36,8 +36,8 @@ export default function InboxClient() {
     void load();
   }, [load]);
 
-  async function act(id: string, op: string) {
-    if (!window.confirm(`Confirm: ${op}?`)) return;
+  async function act(id: string, op: string, label: string) {
+    if (!window.confirm(`${label}?`)) return;
     setBusy(true);
     const res = await fetch("/api/gov/prots/inbox", {
       method: "POST",
@@ -45,7 +45,7 @@ export default function InboxClient() {
       body: JSON.stringify({ id, op }),
     });
     const json = await res.json().catch(() => ({}));
-    setMsg(res.ok ? json.warning || "Saved" : json.error || "Could not save");
+    setMsg(res.ok ? "Saved" : json.error || "Could not save");
     await load();
     setBusy(false);
   }
@@ -56,29 +56,32 @@ export default function InboxClient() {
       {msg && <p className="card !p-2.5 text-xs">{msg}</p>}
       {!rows && <p className="text-[var(--muted)]">Loading…</p>}
       {rows?.length === 0 && <p className="text-[var(--muted)]">Nothing here.</p>}
-      {rows?.map((r) => (
-        <div key={r.id} className="card">
-          <p className="font-semibold">
-            {names[Number(r.econ_members?.alliance_id)] ?? "Unknown prot"} · {r.kind.replace("prot_", "")} · {r.status}
-          </p>
-          <p className="mt-1">{describe(r.amounts)}</p>
-          {r.purpose && <p className="text-xs text-[var(--muted)]">{r.purpose}</p>}
-          <p className="text-[10.5px] text-[var(--muted)]">
-            {r.econ_members?.leader_name} (#{r.econ_members?.nation_id}) · {new Date(r.created_at).toLocaleString()}
-          </p>
-          {(r.status === "pending" || r.status === "approved") && (
-            <div className="mt-2 flex gap-2">
-              {r.status === "pending" && (
-                <button className="btn-ghost" disabled={busy} onClick={() => void act(r.id, "approve")}>Approve</button>
-              )}
-              {r.status === "approved" && (
-                <button className="btn-ghost" disabled={busy} onClick={() => void act(r.id, "paid")}>Mark sent</button>
-              )}
-              <button className="btn-ghost btn-danger" disabled={busy} onClick={() => void act(r.id, "deny")}>Deny</button>
-            </div>
-          )}
-        </div>
-      ))}
+      {rows?.map((r) => {
+        const done = r.kind === "prot_offshore" ? "Confirm received" : "Mark sent";
+        return (
+          <div key={r.id} className="card">
+            <p className="font-semibold">
+              {names[Number(r.econ_members?.alliance_id)] ?? "Unknown prot"} · {r.kind.replace("prot_", "")} · {r.status}
+            </p>
+            <p className="mt-1">{describe(r.amounts)}</p>
+            {r.purpose && <p className="text-xs text-[var(--muted)]">{r.purpose}</p>}
+            <p className="text-[10.5px] text-[var(--muted)]">
+              {r.econ_members?.leader_name} (#{r.econ_members?.nation_id}) · {new Date(r.created_at).toLocaleString()}
+            </p>
+            {(r.status === "pending" || r.status === "approved") && (
+              <div className="mt-2 flex gap-2">
+                {r.status === "pending" && (
+                  <button className="btn-ghost" disabled={busy} onClick={() => void act(r.id, "approve", "Approve")}>Approve</button>
+                )}
+                {r.status === "approved" && (
+                  <button className="btn-ghost" disabled={busy} onClick={() => void act(r.id, "paid", done)}>{done}</button>
+                )}
+                <button className="btn-ghost btn-danger" disabled={busy} onClick={() => void act(r.id, "deny", "Deny")}>Deny</button>
+              </div>
+            )}
+          </div>
+        );
+      })}
     </main>
   );
 }

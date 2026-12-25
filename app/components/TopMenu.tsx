@@ -84,8 +84,17 @@ const GOV_TABS: { href: string; label: string; tab?: string }[] = [
   { href: "/gov?tab=log", label: "Log", tab: "log" },
   { href: "/gov?tab=offshore", label: "Offshore", tab: "offshore" },
   { href: "/gov/prots", label: "Prots" },
+  { href: "/gov/prots/inbox", label: "Prot requests" },
   { href: "/gov/disburse", label: "Disburse" },
   { href: "/gov/send", label: "Send" },
+];
+
+/** Prot gov menu: their own alliance only. */
+const PROT_TABS: { href: string; label: string; view?: string }[] = [
+  { href: "/prot/gov", label: "Requests & members" },
+  { href: "/prot/gov/records?view=withdrawals", label: "Withdrawals", view: "withdrawals" },
+  { href: "/prot/gov/records?view=offshore", label: "Offshore", view: "offshore" },
+  { href: "/prot/gov/records?view=log", label: "Log", view: "log" },
 ];
 
 /** Academy sub-menu. Members get Overview; IA also get the staff tabs. */
@@ -126,6 +135,7 @@ function TopMenuInner({
     pathname === "/gov" ||
     pathname.startsWith("/gov/") ||
     pathname.startsWith("/owner-security");
+  const onProtGov = pathname.startsWith("/prot/gov");
   const onAcademy = pathname === "/academy" || pathname.startsWith("/academy/");
 
   useEffect(() => {
@@ -194,7 +204,8 @@ function TopMenuInner({
     if (href.startsWith("/gov?")) {
       return pathname === "/gov" && currentGovTab === (tab || "overview");
     }
-    if (href === "/gov") return pathname === "/gov" || (pathname.startsWith("/gov/") && !pathname.startsWith("/gov/prots") && pathname !== "/gov/prots");
+    if (href === "/gov") return pathname === "/gov" || (pathname.startsWith("/gov/") && !pathname.startsWith("/gov/prots"));
+    if (href === "/gov/prots") return pathname === href;
     if (href === "/prot/gov") return pathname.startsWith("/prot/gov");
     return pathname === href || pathname.startsWith(href + "/");
   }
@@ -265,7 +276,7 @@ function TopMenuInner({
       >
         <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
           <span className="text-sm font-semibold tracking-wide text-[var(--muted)]">
-            {onGov ? "Gov menu" : onAcademy ? "Academy menu" : "Menu"}
+            {onGov ? "Gov menu" : onProtGov ? "Prot gov menu" : onAcademy ? "Academy menu" : "Menu"}
           </span>
           <button
             type="button"
@@ -313,6 +324,30 @@ function TopMenuInner({
                   {pathname.startsWith("/owner-security") && dot}
                 </Link>
               )}
+            </>
+          ) : onProtGov ? (
+            <>
+              <Link href="/" className={linkClass(false)}>
+                <Icon name="Home" />
+                <span>Home</span>
+              </Link>
+
+              <p className="mb-1 mt-3 px-3.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                Prot gov
+              </p>
+
+              {PROT_TABS.map(({ href, label, view }) => {
+                const on = view
+                  ? pathname === "/prot/gov/records" && (searchParams.get("view") || "withdrawals") === view
+                  : pathname === "/prot/gov";
+                return (
+                  <Link key={href} href={href} className={linkClass(on)}>
+                    <Icon name="Tab" />
+                    <span>{label}</span>
+                    {on && dot}
+                  </Link>
+                );
+              })}
             </>
           ) : onAcademy ? (
             <>

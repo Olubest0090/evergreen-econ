@@ -59,7 +59,7 @@ export async function POST(req: Request) {
   if (error) return fail("Could not save", 500);
   if (!done?.length) return fail("That was already handled");
 
-  let warning: string | null = null;
+  // Older offshore requests held member balances; give those back on deny
   if (op === "deny" && done[0].kind === "prot_offshore") {
     const { data: held } = await supa
       .from("econ_ledger")
@@ -67,8 +67,6 @@ export async function POST(req: Request) {
       .eq("note", `Offshore hold #${id}`);
     if (held?.length) {
       await reverseRows(held as LedgerRow[], `Refund: offshore hold #${id}`, staff.discordId);
-    } else {
-      warning = "Denied, but no tagged hold was found. Check balances and refund by hand.";
     }
   }
 
@@ -77,5 +75,5 @@ export async function POST(req: Request) {
     action: `prot_inbox_${op}`,
     details: { requestId: id },
   });
-  return NextResponse.json({ ok: true, warning });
+  return NextResponse.json({ ok: true });
 }
