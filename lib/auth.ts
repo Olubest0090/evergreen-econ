@@ -26,6 +26,7 @@ export type Staff = Me & {
   can: (p: Perm) => boolean;
 };
 
+/** Evergreen members only. Prot members (alliance_id set) are refused here; prot routes need their own check. */
 export async function getMe(): Promise<Me | null> {
   const s = await readSession();
   if (!s) return null;
@@ -34,10 +35,10 @@ export async function getMe(): Promise<Me | null> {
   if (s.epoch < liveEpoch) return null;
   const { data } = await db()
     .from("econ_members")
-    .select("id, discord_id, discord_username, nation_id, nation_name, leader_name, status, restricted")
+    .select("id, discord_id, discord_username, nation_id, nation_name, leader_name, status, restricted, alliance_id")
     .eq("discord_id", s.discordId)
     .maybeSingle();
-  if (!data || data.status !== "active") return null;
+  if (!data || data.status !== "active" || data.alliance_id != null) return null;
   return {
     id: data.id,
     discordId: String(data.discord_id),
