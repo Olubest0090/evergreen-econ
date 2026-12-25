@@ -27,3 +27,15 @@ npm-debug.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local / patch artifacts (must not be typechecked or deployed as app source)
+/evergreen-grants-phase2/
+/evergreen-econ-gov-menu/
+/evergreen-econ-home-ux/
+/patch-files/
+/*.bak
+/*.bak_*
+/BankClient.tsx
+/GovClient.tsx
+/gov-route.ts
+/route.ts

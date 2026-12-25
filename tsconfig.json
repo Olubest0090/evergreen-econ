@@ -24,11 +24,23 @@
   },
   "include": [
     "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "lib/**/*.ts",
+    "lib/**/*.tsx",
+    "proxy.ts",
+    "next.config.ts",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts",
-    "**/*.mts"
+    ".next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules",
+    "evergreen-grants-phase2",
+    "evergreen-econ-gov-menu",
+    "evergreen-econ-home-ux",
+    "patch-files",
+    "patch_*.py",
+    "**/*.bak",
+    "**/*.bak_*"
+  ]
 }

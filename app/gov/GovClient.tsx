@@ -821,7 +821,7 @@ export default function GovClient({ owner }: { owner: boolean }) {
     
       {tab === "grants" && (
         <GrantsPanel
-          post={async (body) => {
+          post={async (body: Record<string, unknown>) => {
             const r = await post(body);
             return r as Record<string, unknown>;
           }}
