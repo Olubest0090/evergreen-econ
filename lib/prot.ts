@@ -11,6 +11,7 @@ export type ProtMember = {
   leader_name: string | null;
   status: string;
   prot_gov: boolean;
+  prot_leader: boolean;
   last_login: string | null;
 };
 
@@ -89,7 +90,7 @@ export async function getProtDetail(allianceId: number): Promise<ProtDetail | nu
   const { data: members, error: mErr } = await db()
     .from("econ_members")
     .select(
-      "id, discord_id, discord_username, nation_id, nation_name, leader_name, status, prot_gov, last_login"
+      "id, discord_id, discord_username, nation_id, nation_name, leader_name, status, prot_gov, prot_leader, last_login"
     )
     .eq("alliance_id", allianceId)
     .order("leader_name", { ascending: true });
@@ -104,6 +105,7 @@ export async function getProtDetail(allianceId: number): Promise<ProtDetail | nu
     leader_name: m.leader_name as string | null,
     status: String(m.status ?? "active"),
     prot_gov: !!m.prot_gov,
+    prot_leader: !!m.prot_leader,
     last_login: (m.last_login as string | null) ?? null,
   }));
 
@@ -153,11 +155,45 @@ export async function setMemberProtGov(
 
   const { error: upErr } = await db()
     .from("econ_members")
-    .update({ prot_gov: !!protGov, staff: false })
+    .update({ prot_gov: !!protGov, staff: false, ...(protGov ? {} : { prot_leader: false }) })
     .eq("id", memberId)
     .eq("alliance_id", allianceId);
   if (upErr) return { error: upErr.message };
   return { ok: true };
+}
+
+/** One leader per prot. Changing the leader deletes the stored API key. */
+export async function setMemberProtLeader(
+  memberId: string,
+  allianceId: number,
+  leader: boolean
+): Promise<{ ok: true } | { error: string }> {
+  const supa = db();
+  const { data: mem, error } = await supa
+    .from("econ_members")
+    .select("id, alliance_id, status")
+    .eq("id", memberId)
+    .maybeSingle();
+  if (error) return { error: error.message };
+  if (!mem || Number(mem.alliance_id) !== allianceId) {
+    return { error: "Member is not in that protectorate" };
+  }
+  if (leader && mem.status !== "active") return { error: "That member is not active" };
+
+  const wipe = await supa.from("econ_prot_secrets").delete().eq("alliance_id", allianceId);
+  if (wipe.error) return { error: wipe.error.message };
+
+  const cleared = leader
+    ? await supa.from("econ_members").update({ prot_leader: false }).eq("alliance_id", allianceId)
+    : null;
+  if (cleared?.error) return { error: cleared.error.message };
+
+  const { error: upErr } = await supa
+    .from("econ_members")
+    .update(leader ? { prot_leader: true, prot_gov: true, staff: false } : { prot_leader: false })
+    .eq("id", memberId)
+    .eq("alliance_id", allianceId);
+  return upErr ? { error: upErr.message } : { ok: true };
 }
 
 /** Sum of site balances for all active members of a prot alliance. */

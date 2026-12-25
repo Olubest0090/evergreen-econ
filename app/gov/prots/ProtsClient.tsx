@@ -12,6 +12,7 @@ type ProtMember = {
   leader_name: string | null;
   status: string;
   prot_gov: boolean;
+  prot_leader: boolean;
   last_login: string | null;
 };
 type Detail = {
@@ -96,6 +97,26 @@ export default function ProtsClient() {
           memberId: m.id,
           allianceId: selected,
           protGov: !m.prot_gov,
+        }),
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleLeader(m: ProtMember) {
+    if (!selected) return;
+    if (!confirm("Change the leader? Any saved API key for this prot is deleted.")) return;
+    setBusy(true);
+    try {
+      await send("/api/gov/prots", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_prot_leader",
+          memberId: m.id,
+          allianceId: selected,
+          leader: !m.prot_leader,
         }),
       });
     } finally {
@@ -258,6 +279,7 @@ export default function ProtsClient() {
                   <div className="min-w-0">
                     <p className="truncate font-medium">
                       {m.leader_name || m.discord_username}
+                      {m.prot_leader && <span className="ml-2 text-[10px] text-[var(--accent)]">leader</span>}
                       {m.prot_gov && (
                         <span className="ml-2 rounded bg-[var(--accent)]/20 px-1.5 py-0.5 text-[10px] text-[var(--accent)]">
                           prot gov
@@ -270,6 +292,14 @@ export default function ProtsClient() {
                       {m.status !== "active" ? ` · ${m.status}` : ""}
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    className="btn-ghost shrink-0 text-xs"
+                    disabled={busy}
+                    onClick={() => void toggleLeader(m)}
+                  >
+                    {m.prot_leader ? "Remove leader" : "Make leader"}
+                  </button>
                   <button
                     type="button"
                     className="btn-ghost shrink-0 text-xs"

@@ -25,6 +25,8 @@ export type Me = {
   allianceId: number | null;
   /** Prot-only gov flag; never implies Evergreen staff. */
   protGov: boolean;
+  /** The one prot leader; may set the alliance API key. */
+  protLeader: boolean;
 };
 
 export type Staff = Me & {
@@ -47,6 +49,7 @@ type MemberRow = {
   restricted?: boolean | null;
   alliance_id?: number | string | null;
   prot_gov?: boolean | null;
+  prot_leader?: boolean | null;
 };
 
 function rowToMe(data: MemberRow, sessionStaff: boolean): Me {
@@ -65,7 +68,8 @@ function rowToMe(data: MemberRow, sessionStaff: boolean): Me {
     staff: isProt ? false : sessionStaff,
     restricted: !!data.restricted,
     allianceId: isProt ? allianceId : null,
-    protGov: isProt ? !!data.prot_gov : false,
+    protGov: isProt ? !!data.prot_gov || !!data.prot_leader : false,
+    protLeader: isProt ? !!data.prot_leader : false,
   };
 }
 
@@ -73,7 +77,7 @@ async function loadMemberByDiscord(discordId: string): Promise<MemberRow | null>
   const { data } = await db()
     .from("econ_members")
     .select(
-      "id, discord_id, discord_username, nation_id, nation_name, leader_name, status, restricted, alliance_id, prot_gov"
+      "id, discord_id, discord_username, nation_id, nation_name, leader_name, status, restricted, alliance_id, prot_gov, prot_leader"
     )
     .eq("discord_id", discordId)
     .maybeSingle();
@@ -143,6 +147,12 @@ export async function requireProtGov(): Promise<Me | null> {
   const me = await getProtMe();
   if (!me || !me.protGov) return null;
   return me;
+}
+
+/** The leader of the caller's own protectorate. */
+export async function requireProtLeader(): Promise<Me | null> {
+  const me = await getProtMe();
+  return me && me.protLeader ? me : null;
 }
 
 /** True when this member belongs to Evergreen (not a prot). */

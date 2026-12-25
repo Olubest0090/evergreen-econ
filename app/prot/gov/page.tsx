@@ -11,6 +11,13 @@ export default async function ProtGovPage() {
       <div className="mx-auto flex max-w-lg items-center justify-end px-3 pt-4">
         <TopMenu staff={false} restricted={gov.restricted} protGov />
       </div>
+      {gov.protLeader && (
+        <div className="mx-auto max-w-lg px-3 pt-2">
+          <a href="/prot/gov/key" className="btn w-full">
+            API key
+          </a>
+        </div>
+      )}
       <ProtGovClient />
     </>
   );

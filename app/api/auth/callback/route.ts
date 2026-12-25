@@ -189,7 +189,7 @@ export async function GET(req: Request) {
           alliance_id: nationAllianceId,
           status: "active",
           last_login: new Date().toISOString(),
-          ...(sameAccount ? {} : { prot_gov: false }),
+          ...(sameAccount ? {} : { prot_gov: false, prot_leader: false }),
         },
         { onConflict: "nation_id" }
       );
@@ -254,6 +254,8 @@ export async function GET(req: Request) {
         staff,
         restricted: isSapling,
         alliance_id: null, // Evergreen
+        prot_gov: false,
+        prot_leader: false,
         status: "active",
         last_login: new Date().toISOString(),
       },
