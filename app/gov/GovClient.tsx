@@ -9,7 +9,7 @@ import GrantsPanel from "./GrantsPanel";
 
 type Member = { discord_username: string; nation_id: number; leader_name: string | null } | null;
 type Req = { id: string; kind: string; status: string; amounts: Record<string, number>; purpose: string | null; decision_note: string | null; created_at: string; econ_members: Member };
-type Wd = { id: string; amounts: Record<string, number>; status: string; requested_at: string; bank_ref: string | null; error: string | null; recipient_nation_id: number | null; recipient_is_self: boolean; econ_members: Member };
+type Wd = { id: string; tag: string | null; amounts: Record<string, number>; status: string; requested_at: string; bank_ref: string | null; error: string | null; recipient_nation_id: number | null; recipient_is_self: boolean; econ_members: Member };
 type Mem = { id: string; discord_username: string; nation_id: number; nation_name: string | null; leader_name: string | null; status: string };
 type Bal = { member_id: string; resource: string; balance: number };
 type Tax = { id: number; name: string; money_pct: number; resource_pct: number; note: string | null };
