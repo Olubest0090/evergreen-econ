@@ -43,6 +43,8 @@ export async function POST(req: Request) {
       .eq("id", id)
       .eq("member_id", me.id)
       .eq("status", "pending")
+      // Offshore requests hold funds; only Evergreen's deny releases them
+      .neq("kind", "prot_offshore")
       .select("id");
     if (!data?.length) {
       return NextResponse.json({ error: "That request can't be cancelled" }, { status: 400 });
@@ -90,7 +92,8 @@ export async function POST(req: Request) {
   }
 
   let discord: { ok: boolean; error?: string } | null = null;
-  if (ins?.id && (kind === "grant" || kind === "warchest")) {
+  // Prot requests stay with their own gov; don't post them to Evergreen's Discord
+  if (ins?.id && me.allianceId == null) {
     const payload = {
       requestId: String(ins.id),
       label: me.leaderName || me.username || `Nation #${me.nationId}`,

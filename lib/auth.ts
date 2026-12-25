@@ -1,6 +1,7 @@
 import { readSession } from "@/lib/session";
 import { db } from "@/lib/supabase";
 import { getSessionEpoch } from "@/lib/securityCore";
+import { isProtAlliance } from "@/lib/prot";
 
 export const PERMS = ["requests", "withdrawals", "balances", "import", "rules", "members", "roles"] as const;
 export type Perm = (typeof PERMS)[number];
@@ -90,7 +91,10 @@ export async function getAnyMe(): Promise<Me | null> {
   if (s.epoch < liveEpoch) return null;
   const data = await loadMemberByDiscord(s.discordId);
   if (!data || data.status !== "active") return null;
-  return rowToMe(data, s.staff);
+  const me = rowToMe(data, s.staff);
+  // Removing a prot cuts off its members at once
+  if (me.allianceId != null && !(await isProtAlliance(me.allianceId))) return null;
+  return me;
 }
 
 /**

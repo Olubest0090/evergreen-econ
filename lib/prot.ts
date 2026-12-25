@@ -23,6 +23,15 @@ export type ProtDetail = {
   govCount: number;
 };
 
+export type LedgerRow = {
+  member_id: string;
+  resource: string;
+  amount: number;
+  kind: string;
+  note: string;
+  created_by: string;
+};
+
 export async function listProts(): Promise<Prot[]> {
   const { data, error } = await db()
     .from("econ_prots")
@@ -174,10 +183,102 @@ export async function getProtDepositTotals(allianceId: number): Promise<Record<s
   return totals;
 }
 
+/** Write the exact opposite of some ledger rows. */
+export async function reverseRows(rows: LedgerRow[], noteText: string, actor: string) {
+  if (!rows.length) return;
+  const { error } = await db()
+    .from("econ_ledger")
+    .insert(
+      rows.map((r) => ({
+        member_id: r.member_id,
+        resource: r.resource,
+        amount: -r.amount,
+        kind: "adjustment",
+        note: noteText,
+        created_by: actor,
+      }))
+    );
+  if (error) console.error("prot reversal failed:", error.message, rows);
+}
+
 /**
- * Pay a prot grant from the alliance site deposit pool.
- * Debits members with positive balances (largest first), credits the recipient,
- * marks the request paid. Fails if the pool is short on any resource.
+ * Take amounts out of a prot's pool, largest holders first.
+ * Undoes itself if a concurrent spend pushed any holder below zero.
+ */
+export async function debitProtPool(opts: {
+  allianceId: number;
+  amounts: Record<string, number>;
+  excludeMemberId?: string;
+  note: string;
+  actorDiscordId: string;
+}): Promise<{ rows: LedgerRow[] } | { error: string }> {
+  const supa = db();
+  const { data: members } = await supa
+    .from("econ_members")
+    .select("id")
+    .eq("alliance_id", opts.allianceId)
+    .eq("status", "active");
+  const ids = (members ?? [])
+    .map((m) => String(m.id))
+    .filter((id) => id !== opts.excludeMemberId);
+  if (!ids.length) return { error: "No other active members hold funds" };
+
+  const { data: bals, error: bErr } = await supa
+    .from("econ_balances")
+    .select("member_id, resource, balance")
+    .in("member_id", ids);
+  if (bErr) return { error: "Could not read balances" };
+
+  const rows: LedgerRow[] = [];
+  for (const [res, need] of Object.entries(opts.amounts)) {
+    if (!(Number(need) > 0)) continue;
+    const holders = (bals ?? [])
+      .filter((b) => String(b.resource) === res && Number(b.balance) > 0)
+      .map((b) => ({ id: String(b.member_id), balance: Number(b.balance) }))
+      .sort((a, b) => b.balance - a.balance);
+    const avail = holders.reduce((s, h) => s + h.balance, 0);
+    if (avail + 1e-9 < Number(need)) {
+      return { error: `Not enough ${res} in the prot deposit (have ${avail}, need ${need})` };
+    }
+    let left = Number(need);
+    for (const h of holders) {
+      if (left <= 0) break;
+      const take = Math.min(h.balance, left);
+      rows.push({
+        member_id: h.id,
+        resource: res,
+        amount: -take,
+        kind: "adjustment",
+        note: opts.note,
+        created_by: opts.actorDiscordId,
+      });
+      left = Math.round((left - take) * 100) / 100;
+    }
+  }
+  if (!rows.length) return { error: "Nothing to take" };
+
+  const { error } = await supa.from("econ_ledger").insert(rows);
+  if (error) return { error: error.message };
+
+  const { data: after, error: aErr } = await supa
+    .from("econ_balances")
+    .select("member_id, resource, balance")
+    .in("member_id", [...new Set(rows.map((r) => r.member_id))]);
+  const overdrawn = (after ?? []).some(
+    (b) =>
+      Number(b.balance) < -0.001 &&
+      rows.some((r) => r.member_id === String(b.member_id) && r.resource === String(b.resource))
+  );
+  if (aErr || overdrawn) {
+    await reverseRows(rows, `Reversal: ${opts.note}`, opts.actorDiscordId);
+    return { error: "Balances changed while processing. Try again." };
+  }
+  return { rows };
+}
+
+/**
+ * Pay a prot grant from the other members' deposits.
+ * The request is claimed first so it can only be paid once.
  */
 export async function payProtRequestFromDeposit(opts: {
   requestId: string;
@@ -187,116 +288,68 @@ export async function payProtRequestFromDeposit(opts: {
   const supa = db();
   const { data: req, error: rErr } = await supa
     .from("econ_requests")
-    .select("id, kind, status, amounts, member_id, econ_members!inner(id, alliance_id, status)")
+    .select("id, status, amounts, member_id, econ_members!inner(alliance_id, status)")
     .eq("id", opts.requestId)
     .maybeSingle();
   if (rErr) return { error: rErr.message };
   if (!req) return { error: "Request not found" };
 
-  const mem = Array.isArray(req.econ_members) ? req.econ_members[0] : req.econ_members;
-  if (!mem || Number((mem as { alliance_id?: number }).alliance_id) !== opts.allianceId) {
+  const mem = (Array.isArray(req.econ_members) ? req.econ_members[0] : req.econ_members) as
+    | { alliance_id?: number; status?: string }
+    | undefined;
+  if (!mem || Number(mem.alliance_id) !== opts.allianceId) {
     return { error: "Request is not from this protectorate" };
   }
-  if (!["pending", "approved"].includes(String(req.status))) {
-    return { error: "Request is not open for payment" };
-  }
+  if (mem.status !== "active") return { error: "That member is not active" };
+  const before = String(req.status);
+  if (!["pending", "approved"].includes(before)) return { error: "Request is not open for payment" };
 
   const amounts = (req.amounts ?? {}) as Record<string, number>;
-  const needEntries = Object.entries(amounts).filter(([, v]) => Number(v) > 0);
-  if (!needEntries.length) return { error: "Request has no amounts" };
+  const need = Object.entries(amounts).filter(([, v]) => Number(v) > 0);
+  if (!need.length) return { error: "Request has no amounts" };
 
-  const { data: members } = await supa
-    .from("econ_members")
-    .select("id")
-    .eq("alliance_id", opts.allianceId)
-    .eq("status", "active");
-  const memberIds = (members ?? []).map((m) => String(m.id));
-  if (!memberIds.length) return { error: "No active members in this protectorate" };
+  const now = new Date().toISOString();
+  const { data: claimed, error: cErr } = await supa
+    .from("econ_requests")
+    .update({ status: "paid", decided_at: now, paid_at: now, decision_note: "Paid from prot deposit" })
+    .eq("id", opts.requestId)
+    .eq("status", before)
+    .select("id");
+  if (cErr) return { error: cErr.message };
+  if (!claimed?.length) return { error: "Already handled" };
 
-  const { data: bals } = await supa
-    .from("econ_balances")
-    .select("member_id, resource, balance")
-    .in("member_id", memberIds);
-
-  const byRes = new Map<string, { member_id: string; balance: number }[]>();
-  for (const b of bals ?? []) {
-    const r = String(b.resource);
-    const bal = Number(b.balance) || 0;
-    if (bal <= 0) continue;
-    const list = byRes.get(r) ?? [];
-    list.push({ member_id: String(b.member_id), balance: bal });
-    byRes.set(r, list);
-  }
-  for (const list of byRes.values()) {
-    list.sort((a, b) => b.balance - a.balance);
-  }
-
-  for (const [res, need] of needEntries) {
-    const avail = (byRes.get(res) ?? []).reduce((s, x) => s + x.balance, 0);
-    if (avail + 1e-9 < need) {
-      return {
-        error: `Not enough ${res} in the prot deposit (have ${avail}, need ${need})`,
-      };
-    }
-  }
+  const release = () =>
+    supa.from("econ_requests").update({ status: before, paid_at: null, decision_note: null }).eq("id", opts.requestId);
 
   const recipientId = String(req.member_id);
-  const ledgerRows: {
-    member_id: string;
-    resource: string;
-    amount: number;
-    kind: string;
-    note: string;
-    created_by: string;
-  }[] = [];
+  const tag = opts.requestId.slice(0, 8);
+  const debit = await debitProtPool({
+    allianceId: opts.allianceId,
+    amounts,
+    excludeMemberId: recipientId,
+    note: `Prot grant pay #${tag}`,
+    actorDiscordId: opts.actorDiscordId,
+  });
+  if ("error" in debit) {
+    await release();
+    return debit;
+  }
 
-  for (const [res, need] of needEntries) {
-    let left = need;
-    const holders = byRes.get(res) ?? [];
-    for (const h of holders) {
-      if (left <= 0) break;
-      const take = Math.min(h.balance, left);
-      if (take <= 0) continue;
-      // Skip debit if source is the recipient (net zero on same row later)
-      if (h.member_id !== recipientId) {
-        ledgerRows.push({
-          member_id: h.member_id,
-          resource: res,
-          amount: -take,
-          kind: "adjustment",
-          note: `Prot grant pay #${opts.requestId.slice(0, 8)}`,
-          created_by: opts.actorDiscordId,
-        });
-      }
-      left = Math.round((left - take) * 100) / 100;
-    }
-    // Credit recipient the full grant amount
-    ledgerRows.push({
+  const { error: credErr } = await supa.from("econ_ledger").insert(
+    need.map(([resource, amount]) => ({
       member_id: recipientId,
-      resource: res,
-      amount: need,
+      resource,
+      amount: Number(amount),
       kind: "grant",
-      note: `Prot grant paid #${opts.requestId.slice(0, 8)}`,
+      note: `Prot grant paid #${tag}`,
       created_by: opts.actorDiscordId,
-    });
+    }))
+  );
+  if (credErr) {
+    await reverseRows(debit.rows, `Reversal: prot grant #${tag}`, opts.actorDiscordId);
+    await release();
+    return { error: `Ledger failed: ${credErr.message}` };
   }
-
-  if (ledgerRows.length) {
-    const { error: ledErr } = await supa.from("econ_ledger").insert(ledgerRows);
-    if (ledErr) return { error: `Ledger failed: ${ledErr.message}` };
-  }
-
-  const { error: upErr } = await supa
-    .from("econ_requests")
-    .update({
-      status: "paid",
-      decided_at: new Date().toISOString(),
-      paid_at: new Date().toISOString(),
-      decision_note: "Paid from prot deposit",
-    })
-    .eq("id", opts.requestId)
-    .in("status", ["pending", "approved"]);
-  if (upErr) return { error: upErr.message };
 
   await supa.from("econ_audit_log").insert({
     actor_discord_id: opts.actorDiscordId,

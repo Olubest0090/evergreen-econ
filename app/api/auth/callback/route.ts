@@ -126,6 +126,8 @@ export async function GET(req: Request) {
     const matches = nations.filter((nation) => {
       if (!nation.discord) return false;
       const d = normName(nation.discord);
+      // Display names can be set to anything, so prot nations match the unique username only
+      if (!evergreenIds.includes(Number(nation._allianceId))) return d === mine;
       return d === mine || (mineGlobal && d === mineGlobal);
     });
     if (matches.length === 0) {
@@ -162,10 +164,18 @@ export async function GET(req: Request) {
       const nationId = Number(nation.id);
       const { data: existing } = await supa
         .from("econ_members")
-        .select("id, status")
+        .select("id, status, nation_id, discord_id, alliance_id")
         .or(`discord_id.eq.${user.id},nation_id.eq.${nationId}`)
         .limit(5);
       if (existing?.some((member) => member.status === "suspended")) return fail("suspended");
+
+      // Gov role survives only for the same person, nation and alliance
+      const sameAccount = !!existing?.some(
+        (m) =>
+          Number(m.nation_id) === nationId &&
+          String(m.discord_id) === String(user.id) &&
+          Number(m.alliance_id) === nationAllianceId
+      );
 
       const { error } = await supa.from("econ_members").upsert(
         {
@@ -179,6 +189,7 @@ export async function GET(req: Request) {
           alliance_id: nationAllianceId,
           status: "active",
           last_login: new Date().toISOString(),
+          ...(sameAccount ? {} : { prot_gov: false }),
         },
         { onConflict: "nation_id" }
       );
