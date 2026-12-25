@@ -83,6 +83,7 @@ const GOV_TABS: { href: string; label: string; tab?: string }[] = [
   { href: "/gov?tab=roles", label: "Roles", tab: "roles" },
   { href: "/gov?tab=log", label: "Log", tab: "log" },
   { href: "/gov?tab=offshore", label: "Offshore", tab: "offshore" },
+  { href: "/gov/prots", label: "Prots" },
   { href: "/gov/disburse", label: "Disburse" },
   { href: "/gov/send", label: "Send" },
 ];
