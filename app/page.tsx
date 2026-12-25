@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getAnyMe as getMe } from "@/lib/auth";
 import { db } from "@/lib/supabase";
+import { refreshProt } from "@/lib/protOffshore";
 import { fetchCities, fetchLatestMarketPrices } from "@/lib/pnw";
 import { RESOURCES, LABEL, fmt } from "@/lib/resources";
 import TopMenu from "@/app/components/TopMenu";
@@ -16,6 +17,7 @@ type Rule = { base: Record<string, number>; per_city: Record<string, number>; ac
 export default async function HomePage() {
   const me = await getMe();
   if (!me) redirect("/login");
+  if (me.allianceId != null) await refreshProt();
   const supa = db();
 
   const [
@@ -194,7 +196,7 @@ export default async function HomePage() {
       )}
 
       {/* Warchest: hidden entirely for saplings / restricted */}
-      {!me.restricted && (
+      {!me.restricted && me.allianceId == null && (
         <section className="card">
           <h2 className="mb-1 text-sm font-semibold text-[var(--muted)]">Your warchest target</h2>
           {target && Object.keys(target).length > 0 ? (
@@ -213,7 +215,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      {taxes && taxes.length > 0 && (
+      {me.allianceId == null && taxes && taxes.length > 0 && (
         <section className="card">
           <h2 className="mb-2 text-sm font-semibold text-[var(--muted)]">Alliance tax rates</h2>
           <ul className="space-y-1 text-sm">

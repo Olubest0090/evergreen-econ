@@ -188,6 +188,9 @@ export async function POST(req: Request) {
             ? "prot_offshore"
             : null;
     if (!kind) return fail("Choose loan, grant, or offshore");
+    if (kind === "prot_offshore") {
+      return fail("Offshore transfers are detected automatically. No request needed.");
+    }
     const amounts = cleanAmounts(body.amounts);
     const purpose = String(body.purpose || "").trim().slice(0, 400);
     if (!amounts) return fail("Enter at least one amount");

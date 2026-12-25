@@ -1,4 +1,5 @@
 import { db } from "@/lib/supabase";
+import { syncProtOffshore } from "@/lib/protOffshore";
 
 export type Backing = {
   offshored: Record<string, number>;
@@ -18,6 +19,7 @@ const add = (t: Record<string, number>, amounts: unknown) => {
  * Throws on a read error so callers fail closed.
  */
 export async function getProtBacking(allianceId: number): Promise<Backing> {
+  await syncProtOffshore().catch((e) => console.error("prot offshore sync:", e));
   const supa = db();
   const offshored: Record<string, number> = {};
   const used: Record<string, number> = {};
@@ -31,6 +33,14 @@ export async function getProtBacking(allianceId: number): Promise<Backing> {
     .limit(5000);
   if (sent.error) throw new Error(sent.error.message);
   for (const r of sent.data ?? []) add(offshored, r.amounts);
+
+  const detected = await supa
+    .from("econ_prot_offshore")
+    .select("amounts")
+    .eq("alliance_id", allianceId)
+    .limit(10000);
+  if (detected.error) throw new Error(detected.error.message);
+  for (const r of detected.data ?? []) add(offshored, r.amounts);
 
   const members = await supa.from("econ_members").select("id").eq("alliance_id", allianceId);
   if (members.error) throw new Error(members.error.message);

@@ -6,6 +6,7 @@
  * No GraphQL introspection (avoids P&W "Internal server error").
  */
 import { db } from "@/lib/supabase";
+import { getProtApiKey } from "@/lib/protSecrets";
 import { getSetting, setSetting } from "@/lib/settings";
 import { getBankApiKey, getOffshoreApiKey, getPnwApiKey } from "@/lib/secrets";
 import { sendDepositConfirmation } from "@/lib/depositNotify";
@@ -106,8 +107,8 @@ async function gql<T>(apiKey: string, query: string, variables: Record<string, u
 }
 
 /** Paginated top-level bankrecs into this alliance (nation → AA only). */
-async function fetchAllianceBankrecs(which: Which, allianceId: number): Promise<Rec[]> {
-  const apiKey = await readKey(which);
+async function fetchAllianceBankrecs(which: Which, allianceId: number, keyOverride?: string): Promise<Rec[]> {
+  const apiKey = keyOverride || (await readKey(which));
   const all: Rec[] = [];
   let page = 1;
   while (page <= 25) {
@@ -341,7 +342,15 @@ export async function syncBankrecs(opts: { minIntervalMs?: number; force?: boole
     for (const t of targets) {
       let rows: Rec[] = [];
       try {
-        rows = await fetchAllianceBankrecs(t.which, t.allianceId);
+        // A prot leader's saved key reads their own bank; fall back to ours
+        const leaderKey = t.requireAllianceId
+          ? await getProtApiKey(t.requireAllianceId).catch(() => null)
+          : null;
+        rows = leaderKey
+          ? await fetchAllianceBankrecs(t.which, t.allianceId, leaderKey).catch(() =>
+              fetchAllianceBankrecs(t.which, t.allianceId)
+            )
+          : await fetchAllianceBankrecs(t.which, t.allianceId);
       } catch (e) {
         result.errors.push(`${t.which}: ${e instanceof Error ? e.message : "fetch failed"}`);
         continue;

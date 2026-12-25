@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/supabase";
+import { offshoreSince } from "@/lib/protOffshore";
 import { listProts, reverseRows, type LedgerRow } from "@/lib/prot";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +42,16 @@ export async function POST(req: Request) {
   if (!id || !from[op]) return fail("Invalid request");
 
   const supa = db();
+  if (op === "paid") {
+    const { data: row } = await supa
+      .from("econ_requests")
+      .select("kind, created_at")
+      .eq("id", id)
+      .maybeSingle();
+    if (row?.kind === "prot_offshore" && Date.parse(row.created_at) >= Date.parse(await offshoreSince())) {
+      return fail("This transfer is detected automatically. Deny the request to clear it.");
+    }
+  }
   const now = new Date().toISOString();
   const patch =
     op === "approve"
