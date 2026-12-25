@@ -42,7 +42,7 @@ export type SyncResult = {
   errors: string[];
 };
 
-type Cursor = { start?: string; main?: number; offshore?: number };
+type Cursor = { start?: string; main?: number; offshore?: number; [key: string]: string | number | undefined };
 type BooksCfg = { baseline?: Record<string, number>; trusted_depositors?: number[] };
 type Member = {
   id: string;
@@ -50,6 +50,7 @@ type Member = {
   leader_name: string | null;
   status: string;
   nation_id: number;
+  alliance_id: number | null;
 };
 
 const empty = (): SyncResult => ({
@@ -287,10 +288,36 @@ export async function syncBankrecs(opts: { minIntervalMs?: number; force?: boole
     }
     const startMs = Date.parse(cursor.start);
 
-    const targets: { which: Which; allianceId: number }[] = [];
-    if (alliance.alliance_id) targets.push({ which: "main", allianceId: Number(alliance.alliance_id) });
+    const targets: { which: Which; allianceId: number; cursorKey: string; requireAllianceId?: number }[] = [];
+    if (alliance.alliance_id) {
+      targets.push({
+        which: "main",
+        allianceId: Number(alliance.alliance_id),
+        cursorKey: "main",
+      });
+    }
     if (offshore?.offshore_alliance_id) {
-      targets.push({ which: "offshore", allianceId: Number(offshore.offshore_alliance_id) });
+      targets.push({
+        which: "offshore",
+        allianceId: Number(offshore.offshore_alliance_id),
+        cursorKey: "offshore",
+      });
+    }
+    // Registered protectorates: same main bank key, only credit members of that AA
+    try {
+      const { listProtAllianceIds } = await import("@/lib/prot");
+      const protIds = await listProtAllianceIds();
+      for (const pid of protIds) {
+        if (targets.some((t) => t.allianceId === pid)) continue;
+        targets.push({
+          which: "main",
+          allianceId: pid,
+          cursorKey: `prot_${pid}`,
+          requireAllianceId: pid,
+        });
+      }
+    } catch (e) {
+      result.errors.push(`prot list: ${e instanceof Error ? e.message : "failed"}`);
     }
     if (targets.length === 0) {
       result.errors.push("No alliance is set up yet (Gov settings).");
@@ -301,7 +328,7 @@ export async function syncBankrecs(opts: { minIntervalMs?: number; force?: boole
       if (memberCache.has(nationId)) return memberCache.get(nationId) ?? null;
       const { data } = await supa
         .from("econ_members")
-        .select("id, discord_id, leader_name, status, nation_id")
+        .select("id, discord_id, leader_name, status, nation_id, alliance_id")
         .eq("nation_id", nationId)
         .maybeSingle();
       const m = (data as Member | null) ?? null;
@@ -320,7 +347,7 @@ export async function syncBankrecs(opts: { minIntervalMs?: number; force?: boole
         continue;
       }
       result.fetched += rows.length;
-      let last = Number(cursor[t.which] ?? 0);
+      let last = Number(cursor[t.cursorKey] ?? 0);
       // Track highest successfully processed id only
       let advancedTo = last;
 
@@ -353,7 +380,11 @@ export async function syncBankrecs(opts: { minIntervalMs?: number; force?: boole
         }
 
         const member = await lookup(rec.senderId);
-        if (member && member.status === "active") {
+        // Prot AA bank: only credit that prot's members. Main/offshore: any active member.
+        const allianceOk =
+          t.requireAllianceId == null ||
+          (member != null && Number(member.alliance_id) === t.requireAllianceId);
+        if (member && member.status === "active" && allianceOk) {
           let allOk = true;
           for (const [res, amt] of Object.entries(rec.amounts)) {
             const r = await creditOne(supa, member.id, res, amt, rec.id);
@@ -416,7 +447,7 @@ export async function syncBankrecs(opts: { minIntervalMs?: number; force?: boole
           }
         }
       }
-      cursor[t.which] = advancedTo;
+      cursor[t.cursorKey] = advancedTo;
     }
 
     await setSetting("bankrec_cursor", cursor);
