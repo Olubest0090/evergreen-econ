@@ -8,7 +8,6 @@ import {
   denyGrantRequest,
 } from "@/lib/grantOps";
 import {
-  econRoleId,
   formatDepositsValueReply,
   formatOffshoreBalanceReply,
 } from "@/lib/econDiscordPanel";
@@ -155,19 +154,8 @@ export async function POST(req: Request) {
     const actor =
       interaction.member?.user?.id || interaction.user?.id || "discord";
 
-    // --- Econ panel: Offshore (slow) ---
+    // --- Econ panel: Offshore (slow), open to everyone who can see our panel ---
     if (customId === "econ_panel_offshore" || customId === "offshore_send_all") {
-      const role = await econRoleId();
-      const roles = interaction.member?.roles || [];
-      if (role && !roles.includes(role)) {
-        return NextResponse.json({
-          type: 4,
-          data: {
-            content: "❌ Only the econ role can run Offshore now.",
-            flags: 64,
-          },
-        });
-      }
       return deferWork(interaction, { ephemeral: false }, async () => {
         const result = await executeOffshoreSendAll(actor);
         if (!result.ok) return `❌ Offshore failed: ${result.error}`;
