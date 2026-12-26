@@ -204,6 +204,20 @@ export async function GET(req: Request) {
         .update({ staff: false, alliance_id: nationAllianceId })
         .eq("nation_id", nationId);
 
+      const { data: protMem } = await supa
+        .from("econ_members")
+        .select("id")
+        .eq("nation_id", nationId)
+        .maybeSingle();
+      if (protMem?.id) {
+        try {
+          const claim = await claimLocutusPendingForNation(nationId, protMem.id);
+          if (claim.error) console.error("prot import claim:", claim.error);
+        } catch (e) {
+          console.error("prot import claim threw:", e);
+        }
+      }
+
       const __epoch = await getSessionEpoch(user.id);
       // Session staff bit must be false for prot users
       await setSession(user.id, false, __epoch);
