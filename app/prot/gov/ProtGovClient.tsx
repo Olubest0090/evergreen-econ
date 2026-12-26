@@ -48,9 +48,7 @@ function amountsLine(a: Record<string, number>) {
 }
 
 export default function ProtGovClient() {
-  const [tab, setTab] = useState<
-    "requests" | "evergreen" | "deposit" | "members" | "adjust"
-  >("requests");
+  const [tab, setTab] = useState<"requests" | "evergreen" | "deposit" | "members">("requests");
   const [sub, setSub] = useState("pending");
   const [overview, setOverview] = useState<Overview | null>(null);
   const [reqs, setReqs] = useState<Req[] | null>(null);
@@ -68,12 +66,6 @@ export default function ProtGovClient() {
   );
   const [egPurpose, setEgPurpose] = useState("");
   const [egAmounts, setEgAmounts] = useState<Record<string, string>>({});
-
-  // Adjust form
-  const [adjMember, setAdjMember] = useState("");
-  const [adjResource, setAdjResource] = useState("money");
-  const [adjAmount, setAdjAmount] = useState("");
-  const [adjNote, setAdjNote] = useState("");
 
   const loadOverview = useCallback(async () => {
     const res = await fetch("/api/prot/gov?a=overview", { cache: "no-store" });
@@ -117,7 +109,7 @@ export default function ProtGovClient() {
       void loadEg();
       void loadOverview();
     }
-    if (tab === "members" || tab === "adjust") void loadMembers();
+    if (tab === "members") void loadMembers();
     if (tab === "deposit") void loadOverview();
   }, [tab, sub, loadReqs, loadEg, loadMembers, loadOverview]);
 
@@ -164,17 +156,6 @@ export default function ProtGovClient() {
     }
   }
 
-  async function submitAdjust(e: React.FormEvent) {
-    e.preventDefault();
-    await post({
-      action: "adjust",
-      memberId: adjMember,
-      resource: adjResource,
-      amount: adjAmount,
-      note: adjNote,
-    });
-  }
-
   const depositLines = overview
     ? RESOURCES.filter((r) => (overview.depositTotals[r] ?? 0) !== 0)
     : [];
@@ -203,7 +184,6 @@ export default function ProtGovClient() {
             ["evergreen", "Ask Evergreen"],
             ["deposit", "Deposit"],
             ["members", "Members"],
-            ["adjust", "Adjust"],
           ] as const
         ).map(([k, label]) => (
           <button
@@ -319,55 +299,6 @@ export default function ProtGovClient() {
             </div>
           </div>
         </div>
-      )}
-
-      {tab === "adjust" && (
-        <form onSubmit={submitAdjust} className="card space-y-2 !p-4">
-          <p className="text-sm font-semibold">Add / subtract member deposit</p>
-          <p className="text-[10.5px] text-[var(--muted)]">
-            Only members of your alliance. Use negative amounts to subtract (e.g. -250k).
-          </p>
-          <select
-            className="w-full rounded-lg border border-[var(--border)] bg-black/30 px-3 py-2 text-sm"
-            value={adjMember}
-            onChange={(e) => setAdjMember(e.target.value)}
-            required
-          >
-            <option value="">Select member</option>
-            {(members ?? []).map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.leader_name || m.discord_username} (#{m.nation_id})
-              </option>
-            ))}
-          </select>
-          <select
-            className="w-full rounded-lg border border-[var(--border)] bg-black/30 px-3 py-2 text-sm"
-            value={adjResource}
-            onChange={(e) => setAdjResource(e.target.value)}
-          >
-            {RESOURCES.map((r) => (
-              <option key={r} value={r}>
-                {LABEL[r]}
-              </option>
-            ))}
-          </select>
-          <input
-            className="w-full rounded-lg border border-[var(--border)] bg-black/30 px-3 py-2 text-sm"
-            placeholder="Amount (5m or -250k)"
-            value={adjAmount}
-            onChange={(e) => setAdjAmount(e.target.value)}
-            required
-          />
-          <input
-            className="w-full rounded-lg border border-[var(--border)] bg-black/30 px-3 py-2 text-sm"
-            placeholder="Note (optional)"
-            value={adjNote}
-            onChange={(e) => setAdjNote(e.target.value)}
-          />
-          <button type="submit" className="btn w-full" disabled={busy || !adjMember}>
-            Save adjustment
-          </button>
-        </form>
       )}
 
       {tab === "members" && (

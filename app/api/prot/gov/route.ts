@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireProtGov } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { getProtDepositTotals, getProtName, payProtRequestFromDeposit } from "@/lib/prot";
-import { cleanAmounts, isResource, parseAmount } from "@/lib/resources";
+import { cleanAmounts } from "@/lib/resources";
 
 export const dynamic = "force-dynamic";
 
@@ -229,60 +229,6 @@ export async function POST(req: Request) {
       details: { requestId: ins.id, kind, allianceId, amounts },
     });
     return NextResponse.json({ ok: true, id: ins.id });
-  }
-
-  // ——— Reduce a member deposit (prot gov, same AA only) ———
-  if (action === "adjust") {
-    const memberId = String(body.memberId || "");
-    const resource = String(body.resource || "");
-    const raw = String(body.amount ?? "").trim();
-    const negative = raw.startsWith("-");
-    const parsed = parseAmount(raw.replace(/^[+-]/, ""));
-    if (!UUID.test(memberId) || !isResource(resource) || parsed === null || parsed <= 0) {
-      return fail("Enter an amount like -250k");
-    }
-    // Balances are withdrawable from Evergreen's offshore, so prot gov can't add to them
-    if (!negative) {
-      return fail("Prot gov can only remove from a balance. Deposits or Evergreen staff add to it.", 403);
-    }
-    const amount = -parsed;
-
-    const { data: mem } = await supa
-      .from("econ_members")
-      .select("id, alliance_id, status")
-      .eq("id", memberId)
-      .maybeSingle();
-    if (!mem || Number(mem.alliance_id) !== allianceId) {
-      return fail("Member is not in your protectorate", 403);
-    }
-
-    const { data: bal } = await supa
-      .from("econ_balances")
-      .select("balance")
-      .eq("member_id", memberId)
-      .eq("resource", resource)
-      .maybeSingle();
-    if (Number(bal?.balance ?? 0) + amount < 0) {
-      return fail("That would take the balance below zero");
-    }
-
-    const { error } = await supa.from("econ_ledger").insert({
-      member_id: memberId,
-      resource,
-      amount,
-      kind: "adjustment",
-      note: note(body.note) || "Prot gov adjustment",
-      created_by: gov.discordId,
-    });
-    if (error) return fail("Could not save", 500);
-
-    await supa.from("econ_audit_log").insert({
-      actor_discord_id: gov.discordId,
-      action: "prot_balance_adjust",
-      target_member: memberId,
-      details: { resource, amount, allianceId, note: note(body.note) },
-    });
-    return NextResponse.json({ ok: true });
   }
 
   return fail("Unknown action");
