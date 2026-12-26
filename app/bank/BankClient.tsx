@@ -25,7 +25,7 @@ const STATUS_TEXT: Record<string, string> = {
 const chipFor = (s: string) =>
   s === "sent" ? "chip-ok" : s === "failed" || s === "denied" ? "chip-bad" : "chip-gold";
 
-export default function BankClient({ balances, staff }: { balances: Record<string, number>; staff: boolean }) {
+export default function BankClient({ balances, staff, bankId, bankName }: { balances: Record<string, number>; staff: boolean; bankId: number; bankName: string }) {
   const [amounts, setAmounts] = useState<AmountText>({});
   const [list, setList] = useState<W[] | null>(null);
   const [recipient, setRecipient] = useState("");
@@ -147,12 +147,12 @@ export default function BankClient({ balances, staff }: { balances: Record<strin
         <p className="text-sm">
           Deposit your money/resources here:{" "}
           <a
-            href="https://politicsandwar.com/alliance/id=15590&display=bank"
+            href={`https://politicsandwar.com/alliance/id=${bankId}&display=bank`}
             target="_blank"
             rel="noopener noreferrer"
             className="font-semibold text-[var(--accent)] underline underline-offset-2"
           >
-            Evergreen Bank
+            {bankName} Bank
           </a>
           . Your balance will be updated automatically once your deposit appears in the
           alliance bank records.
