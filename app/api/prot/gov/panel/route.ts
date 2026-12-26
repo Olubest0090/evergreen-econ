@@ -5,6 +5,7 @@ import { getProtDepositTotals } from "@/lib/prot";
 import { getProtBacking } from "@/lib/protBacking";
 import { fetchAllianceHoldings } from "@/lib/pnw";
 import { cleanAmounts } from "@/lib/resources";
+import { marketWorth } from "@/lib/marketWorth";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +56,33 @@ export async function GET(req: Request) {
               .not("kind", "in", "(prot_loan,prot_grant,prot_offshore)")
           : Promise.resolve({ count: 0 }),
       ]);
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+      const none = Promise.resolve({ data: [] as unknown[], error: null });
+      const [dep, paid, sent, worth] = await Promise.all([
+        ids.length
+          ? supa.from("econ_ledger").select("resource, amount").in("member_id", ids).eq("kind", "deposit").gte("created_at", since).limit(20000)
+          : none,
+        ids.length
+          ? supa.from("econ_requests").select("amounts").in("member_id", ids).eq("status", "paid").not("kind", "in", "(prot_loan,prot_grant,prot_offshore)").gte("paid_at", since).limit(5000)
+          : none,
+        ids.length
+          ? supa.from("econ_withdrawals").select("amounts").in("member_id", ids).eq("status", "sent").gte("sent_at", since).limit(5000)
+          : none,
+        marketWorth(held).catch(() => null),
+      ]);
+      const sum = (rows: unknown) => {
+        const t: Record<string, number> = {};
+        for (const row of (rows ?? []) as { resource?: string; amount?: number; amounts?: Record<string, number> }[]) {
+          const entries = row.resource ? [[row.resource, row.amount]] : Object.entries(row.amounts ?? {});
+          for (const [k, v] of entries) t[String(k)] = Math.round(((t[String(k)] ?? 0) + Number(v)) * 100) / 100;
+        }
+        return t;
+      };
       return NextResponse.json({
+        worth: worth?.label ?? null,
+        deposits: sum(dep.data),
+        grants: sum(paid.data),
+        withdrawn: sum(sent.data),
         members: ids.length,
         pending: pending.count ?? 0,
         held,

@@ -11,6 +11,10 @@ type Data = {
   held?: Amounts;
   offshored?: Amounts;
   available?: Amounts;
+  worth?: string | null;
+  deposits?: Amounts;
+  grants?: Amounts;
+  withdrawn?: Amounts;
   rule?: { base: Amounts; per_city: Amounts };
   targetActive?: boolean;
   total?: number;
@@ -80,11 +84,18 @@ export default function PanelClient({ view }: { view: View }) {
           <div className="card !p-4 text-sm">
             {data.members} members · {data.pending} pending requests
           </div>
+          <div className="card !p-4">
+            <p className="text-sm text-[var(--muted)]">Total market value of member balances</p>
+            <p className="text-xl font-bold">{data.worth ?? "Market prices unavailable"}</p>
+          </div>
           {(
             [
               ["Member balances", data.held],
               ["Offshored to Evergreen", data.offshored],
               ["Still available to withdraw", data.available],
+              ["Deposited, last 30 days", data.deposits],
+              ["Grants and support paid, last 30 days", data.grants],
+              ["Withdrawn, last 30 days", data.withdrawn],
             ] as const
           ).map(([label, amounts]) => (
             <div key={label} className="card !p-4">
