@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { RESOURCES, LABEL, fmt } from "@/lib/resources";
+import RecordingControl from "./RecordingControl";
 
 type Prot = { alliance_id: number; name: string; created_at?: string };
 type ProtMember = {
@@ -237,6 +238,12 @@ export default function ProtsClient() {
                 Close
               </button>
             </div>
+
+            <RecordingControl
+              key={detail.prot.alliance_id}
+              allianceId={Number(detail.prot.alliance_id)}
+              name={detail.prot.name}
+            />
 
             <div className="mt-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
