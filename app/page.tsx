@@ -29,7 +29,9 @@ export default async function HomePage() {
     market,
   ] = await Promise.all([
     supa.from("econ_balances").select("resource, balance").eq("member_id", me.id),
-    supa.from("econ_warchest_rules").select("base, per_city, active").eq("name", "Default").maybeSingle(),
+    me.allianceId != null
+      ? supa.from("econ_prot_warchest").select("base, per_city, active").eq("alliance_id", me.allianceId).maybeSingle()
+      : supa.from("econ_warchest_rules").select("base, per_city, active").eq("name", "Default").maybeSingle(),
     supa.from("econ_warchest_overrides").select("targets, note").eq("nation_id", me.nationId).maybeSingle(),
     supa.from("econ_tax_rates").select("name, money_pct, resource_pct, note").order("sort").order("name"),
     fetchCities(me.nationId),
@@ -54,7 +56,7 @@ export default async function HomePage() {
   let target: Record<string, number> | null = null;
   let targetNote = "";
   const r = rule as Rule | null;
-  if (override?.targets) {
+  if (me.allianceId == null && override?.targets) {
     target = override.targets as Record<string, number>;
     targetNote = override.note || "Set for your nation by econ staff";
   } else if (r?.active) {
@@ -196,7 +198,7 @@ export default async function HomePage() {
       )}
 
       {/* Warchest: hidden entirely for saplings / restricted */}
-      {!me.restricted && me.allianceId == null && (
+      {!me.restricted && (
         <section className="card">
           <h2 className="mb-1 text-sm font-semibold text-[var(--muted)]">Your warchest target</h2>
           {target && Object.keys(target).length > 0 ? (

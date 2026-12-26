@@ -85,9 +85,13 @@ export async function GET(req: Request) {
       .order("created_at", { ascending: states[0] === "pending" })
       .limit(200);
     if (error) return NextResponse.json({ error: "Could not load requests" }, { status: 500 });
-    // Prot members' requests are handled by their own gov — never show on Evergreen gov
+    // Hide normal prot member requests (their own gov handles those).
+    // Keep prot→Evergreen traffic: prot_loan, prot_grant, prot_offshore.
+    const PROT_TO_EG = new Set(["prot_loan", "prot_grant", "prot_offshore"]);
     const requests = (data ?? []).filter((row) => {
       const m = Array.isArray(row.econ_members) ? row.econ_members[0] : row.econ_members;
+      const kind = String((row as { kind?: string }).kind || "");
+      if (PROT_TO_EG.has(kind)) return true;
       return m == null || m.alliance_id == null;
     }).slice(0, 60);
     return NextResponse.json({ requests });
@@ -301,6 +305,7 @@ export async function GET(req: Request) {
         .from("econ_members")
         .select("id, nation_id, leader_name, nation_name, status")
         .eq("status", "active")
+        .is("alliance_id", null)
         .limit(3000),
       supa.from("econ_balances").select("member_id, resource, balance"),
     ]);

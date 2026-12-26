@@ -91,7 +91,10 @@ const GOV_TABS: { href: string; label: string; tab?: string }[] = [
 
 /** Prot gov menu: their own alliance only. */
 const PROT_TABS: { href: string; label: string; view?: string }[] = [
+  { href: "/prot/gov/panel?view=overview", label: "Overview", view: "overview" },
   { href: "/prot/gov", label: "Requests & members" },
+  { href: "/prot/gov/panel?view=warchest", label: "Warchest", view: "warchest" },
+  { href: "/prot/gov/panel?view=audit", label: "Audit", view: "audit" },
   { href: "/prot/gov/records?view=withdrawals", label: "Withdrawals", view: "withdrawals" },
   { href: "/prot/gov/records?view=offshore", label: "Offshore", view: "offshore" },
   { href: "/prot/gov/records?view=log", label: "Log", view: "log" },
@@ -338,7 +341,7 @@ function TopMenuInner({
 
               {PROT_TABS.map(({ href, label, view }) => {
                 const on = view
-                  ? pathname === "/prot/gov/records" && (searchParams.get("view") || "withdrawals") === view
+                  ? href.startsWith(pathname + "?") && (searchParams.get("view") || "withdrawals") === view
                   : pathname === "/prot/gov";
                 return (
                   <Link key={href} href={href} className={linkClass(on)}>
