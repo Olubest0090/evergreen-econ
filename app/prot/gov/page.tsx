@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { requireProtGov } from "@/lib/auth";
 import TopMenu from "@/app/components/TopMenu";
 import ProtGovClient from "./ProtGovClient";
+import RecordingButton from "./RecordingButton";
 
 export default async function ProtGovPage() {
   const gov = await requireProtGov();
@@ -18,6 +19,7 @@ export default async function ProtGovPage() {
           </a>
         </div>
       )}
+      <RecordingButton />
       <ProtGovClient />
     </>
   );
