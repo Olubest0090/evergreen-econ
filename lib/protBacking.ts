@@ -56,6 +56,17 @@ export async function getProtBacking(allianceId: number): Promise<Backing> {
     for (const w of wds.data ?? []) add(used, w.amounts);
   }
 
+  // Leader sends and disbursements from our offshore also use up their funds
+  const spent = await supa
+    .from("econ_prot_sends")
+    .select("amounts")
+    .eq("alliance_id", allianceId)
+    .in("kind", ["send", "disburse"])
+    .in("status", ["sending", "sent", "unknown"])
+    .limit(10000);
+  if (spent.error) throw new Error(spent.error.message);
+  for (const s of spent.data ?? []) add(used, s.amounts);
+
   const available: Record<string, number> = {};
   for (const k of new Set([...Object.keys(offshored), ...Object.keys(used)])) {
     available[k] = Math.round(((offshored[k] ?? 0) - (used[k] ?? 0)) * 100) / 100;

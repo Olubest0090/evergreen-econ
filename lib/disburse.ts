@@ -31,8 +31,8 @@ export type DisburseRow = {
   skipped?: string;
 };
 
-async function gql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
-  const key = await getPnwApiKey();
+async function gql<T>(query: string, variables: Record<string, unknown>, apiKey?: string): Promise<T> {
+  const key = apiKey || (await getPnwApiKey());
   if (!key) throw new Error("PNW_API_KEY is not set");
   const res = await fetch(
     `https://api.politicsandwar.com/graphql?api_key=${encodeURIComponent(key)}`,
@@ -100,7 +100,8 @@ const CITY_FIELDS = `
 
 export async function fetchAllianceNationsForTax(
   allianceId: number,
-  taxId: number
+  taxId: number,
+  apiKey?: string
 ): Promise<NationRow[]> {
   const data = await gql<{ nations: { data: NationRow[] } }>(
     `query($a:[Int],$first:Int){
@@ -113,7 +114,8 @@ export async function fetchAllianceNationsForTax(
         }
       }
     }`,
-    { a: [allianceId], first: 500 }
+    { a: [allianceId], first: 500 },
+    apiKey
   );
   return (data.nations.data || []).filter((n) => {
     const tid = n.tax_id != null ? Number(n.tax_id) : null;
@@ -279,6 +281,8 @@ function needForDays(
 export async function previewDisburse(opts: {
   taxId: number;
   days?: number;
+  allianceId?: number;
+  apiKey?: string;
 }): Promise<{
   rows: DisburseRow[];
   taxId: number;
@@ -287,10 +291,10 @@ export async function previewDisburse(opts: {
 }> {
   const days = Math.max(1, Math.min(60, Math.floor(Number(opts.days ?? 7))));
   const alliance = await getSetting<{ alliance_id?: number }>("alliance", {});
-  const allianceId = Number(alliance.alliance_id || 0);
+  const allianceId = opts.allianceId || Number(alliance.alliance_id || 0);
   if (!allianceId) throw new Error("Main alliance ID is not set");
 
-  const nations = await fetchAllianceNationsForTax(allianceId, opts.taxId);
+  const nations = await fetchAllianceNationsForTax(allianceId, opts.taxId, opts.apiKey);
   const rows: DisburseRow[] = [];
 
   for (const n of nations) {
