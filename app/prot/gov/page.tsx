@@ -3,6 +3,7 @@ import { requireProtGov } from "@/lib/auth";
 import TopMenu from "@/app/components/TopMenu";
 import ProtGovClient from "./ProtGovClient";
 import RecordingButton from "./RecordingButton";
+import PanelPoster from "./PanelPoster";
 
 export default async function ProtGovPage() {
   const gov = await requireProtGov();
@@ -20,6 +21,7 @@ export default async function ProtGovPage() {
         </div>
       )}
       <RecordingButton />
+      <PanelPoster />
       <ProtGovClient />
     </>
   );
