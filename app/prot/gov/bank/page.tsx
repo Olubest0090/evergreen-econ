@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { requireProtGov } from "@/lib/auth";
 import TopMenu from "@/app/components/TopMenu";
 import BankClient from "./BankClient";
+import PanelBox from "./PanelBox";
 
 export default async function ProtBankPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const gov = await requireProtGov();
@@ -18,6 +19,7 @@ export default async function ProtBankPage({ searchParams }: { searchParams: Pro
       ) : (
         <BankClient key={current} view={current} />
       )}
+      {current === "offshore" && <PanelBox />}
     </>
   );
 }

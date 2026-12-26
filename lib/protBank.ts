@@ -24,7 +24,7 @@ async function leaderHeaders(allianceId: number) {
   };
 }
 
-async function gql(allianceId: number, query: string, variables: Record<string, unknown> = {}) {
+export async function gql(allianceId: number, query: string, variables: Record<string, unknown> = {}) {
   const { url, headers } = await leaderHeaders(allianceId);
   const res = await fetch(url, { method: "POST", headers, body: JSON.stringify({ query, variables }), cache: "no-store" });
   if (!res.ok) throw new Error(`P&W API HTTP ${res.status}`);

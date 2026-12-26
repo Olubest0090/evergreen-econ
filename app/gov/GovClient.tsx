@@ -6,6 +6,7 @@ import { RESOURCES, LABEL, describe, fmt } from "@/lib/resources";
 import OffshorePanel from "./OffshorePanel";
 import DiscordPanel from "./DiscordPanel";
 import GrantsPanel from "./GrantsPanel";
+import OffshoreShares from "./OffshoreShares";
 
 type Member = { discord_username: string; nation_id: number; leader_name: string | null } | null;
 type Req = { id: string; kind: string; status: string; amounts: Record<string, number>; purpose: string | null; decision_note: string | null; created_at: string; econ_members: Member };
@@ -286,6 +287,7 @@ export default function GovClient({ owner }: { owner: boolean }) {
           {!overview && <p className="text-[var(--muted)]">Loading…</p>}
           {overview && (
             <>
+              <OffshoreShares />
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => goTab("requests")} className="card text-left">
                   <p className="text-[11px] text-[var(--muted)]">Requests waiting</p>

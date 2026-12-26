@@ -12,6 +12,7 @@ import {
   formatDepositsValueReply,
   formatOffshoreBalanceReply,
 } from "@/lib/econDiscordPanel";
+import { isProtGovUser, protBalanceReply, protDepositsReply, protOffshoreAll } from "@/lib/protPanel";
 import { getDiscordBotToken } from "@/lib/secrets";
 
 export const dynamic = "force-dynamic";
@@ -189,6 +190,27 @@ export async function POST(req: Request) {
       return deferWork(interaction, { ephemeral: true }, async () =>
         formatDepositsValueReply()
       );
+    }
+
+    // --- Protectorate panel ---
+    if (customId.startsWith("prot_panel_")) {
+      const [name, idText] = customId.split(":");
+      const allianceId = Number(idText);
+      if (name === "prot_panel_offshore") {
+        if (!(await isProtGovUser(actor, allianceId))) {
+          return NextResponse.json({
+            type: 4,
+            data: { content: "❌ Only your alliance gov can run Offshore now.", flags: 64 },
+          });
+        }
+        return deferWork(interaction, { ephemeral: false }, () => protOffshoreAll(allianceId, actor));
+      }
+      if (name === "prot_panel_bal") {
+        return deferWork(interaction, { ephemeral: true }, () => protBalanceReply(allianceId));
+      }
+      if (name === "prot_panel_deposits") {
+        return deferWork(interaction, { ephemeral: true }, () => protDepositsReply(allianceId));
+      }
     }
 
     // --- GRANT request ---
