@@ -258,8 +258,7 @@ export default function ProtGovClient() {
           <form onSubmit={submitEvergreen} className="card space-y-2 !p-4">
             <p className="text-sm font-semibold">Request from Evergreen</p>
             <p className="text-[10.5px] text-[var(--muted)]">
-              Loan / grant goes to Evergreen staff inbox. Offshore holds amounts from your deposit
-              first, then Evergreen moves them in-game to their offshore.
+              Loan and grant requests go to the Evergreen staff inbox.
             </p>
             <select
               className="w-full rounded-lg border border-[var(--border)] bg-black/30 px-3 py-2 text-sm"
@@ -270,7 +269,6 @@ export default function ProtGovClient() {
             >
               <option value="prot_loan">Loan from Evergreen</option>
               <option value="prot_grant">Grant from Evergreen</option>
-              <option value="prot_offshore">Offshore to Evergreen offshore</option>
             </select>
             <textarea
               className="w-full rounded-lg border border-[var(--border)] bg-black/30 px-3 py-2 text-sm"

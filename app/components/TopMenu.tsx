@@ -102,6 +102,7 @@ const PROT_TABS: { href: string; label: string; view?: string }[] = [
   { href: "/prot/gov/records?view=withdrawals", label: "Withdrawals", view: "withdrawals" },
   { href: "/prot/gov/records?view=offshore", label: "Offshore", view: "offshore" },
   { href: "/prot/gov/records?view=log", label: "Log", view: "log" },
+  { href: "/prot/gov/key", label: "API key (leader)" },
 ];
 
 /** Academy sub-menu. Members get Overview; IA also get the staff tabs. */
@@ -346,7 +347,7 @@ function TopMenuInner({
               {PROT_TABS.map(({ href, label, view }) => {
                 const on = view
                   ? href.startsWith(pathname + "?") && (searchParams.get("view") || "withdrawals") === view
-                  : pathname === "/prot/gov";
+                  : pathname === href;
                 return (
                   <Link key={href} href={href} className={linkClass(on)}>
                     <Icon name="Tab" />

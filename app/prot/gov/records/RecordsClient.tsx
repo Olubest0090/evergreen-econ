@@ -43,8 +43,7 @@ function Records() {
           <p>Withdrawn by your members: {describe(data.backing.used)}</p>
           <p className="font-semibold">Left to withdraw: {describe(data.backing.available)}</p>
           <p className="text-[var(--muted)]">
-            Send from your alliance bank to Evergreen&apos;s offshore in-game, then report it under Prot gov → Ask Evergreen → Offshore.
-            It counts once Evergreen confirms it.
+            Use Send to offshore, or send in game to Evergreen&apos;s offshore. Transfers are detected automatically.
           </p>
         </div>
       )}
