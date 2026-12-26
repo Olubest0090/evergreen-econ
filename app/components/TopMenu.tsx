@@ -95,6 +95,7 @@ const PROT_TABS: { href: string; label: string; view?: string }[] = [
   { href: "/prot/gov", label: "Requests & members" },
   { href: "/prot/gov/panel?view=warchest", label: "Warchest", view: "warchest" },
   { href: "/prot/gov/panel?view=audit", label: "Audit", view: "audit" },
+  { href: "/prot/gov/grants?view=grants", label: "Grants", view: "grants" },
   { href: "/prot/gov/bank?view=offshore", label: "Send to offshore", view: "offshore" },
   { href: "/prot/gov/bank?view=send", label: "Send", view: "send" },
   { href: "/prot/gov/bank?view=disburse", label: "Disburse", view: "disburse" },
