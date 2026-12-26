@@ -15,7 +15,8 @@ const add = (t: Record<string, number>, amounts: unknown) => {
 
 /**
  * What a prot may withdraw from Evergreen's offshore:
- * confirmed offshore transfers minus what its members have already withdrawn.
+ * confirmed offshore transfers plus Evergreen loans/grants, minus what has been
+ * withdrawn, sent or collected back.
  * Throws on a read error so callers fail closed.
  */
 export async function getProtBacking(allianceId: number): Promise<Backing> {
@@ -41,6 +42,18 @@ export async function getProtBacking(allianceId: number): Promise<Backing> {
     .limit(10000);
   if (detected.error) throw new Error(detected.error.message);
   for (const r of detected.data ?? []) add(offshored, r.amounts);
+
+  // Loans and grants stay in our offshore as the prot's deposit; collecting takes them back
+  const debts = await supa
+    .from("econ_prot_debts")
+    .select("amounts, status")
+    .eq("alliance_id", allianceId)
+    .limit(10000);
+  if (debts.error) throw new Error(debts.error.message);
+  for (const d of debts.data ?? []) {
+    add(offshored, d.amounts);
+    if (d.status === "collected") add(used, d.amounts);
+  }
 
   const members = await supa.from("econ_members").select("id").eq("alliance_id", allianceId);
   if (members.error) throw new Error(members.error.message);
