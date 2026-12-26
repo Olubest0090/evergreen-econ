@@ -54,6 +54,17 @@ type Member = {
   alliance_id: number | null;
 };
 
+/** Prot bank deposits count only from this moment on; set once per prot. */
+async function protDepositsSince(allianceId: number): Promise<number> {
+  const key = `prot_deposits_since_${allianceId}`;
+  const saved = await getSetting<{ at?: string }>(key, {});
+  if (saved.at) return Date.parse(saved.at);
+  const at = new Date().toISOString();
+  const res = await setSetting(key, { at });
+  if (res?.error) throw new Error(res.error);
+  return Date.parse(at);
+}
+
 const empty = (): SyncResult => ({
   fetched: 0,
   credited: 0,
@@ -340,6 +351,15 @@ export async function syncBankrecs(opts: { minIntervalMs?: number; force?: boole
     const credited = new Map<string, { member: Member; amounts: Record<string, number> }>();
 
     for (const t of targets) {
+      let fromMs = startMs;
+      if (t.requireAllianceId != null) {
+        try {
+          fromMs = Math.max(startMs, await protDepositsSince(t.requireAllianceId));
+        } catch (e) {
+          result.errors.push(`prot start: ${e instanceof Error ? e.message : "failed"}`);
+          continue;
+        }
+      }
       let rows: Rec[] = [];
       try {
         // A prot leader's saved key reads their own bank; fall back to ours
@@ -362,7 +382,7 @@ export async function syncBankrecs(opts: { minIntervalMs?: number; force?: boole
 
       for (const rec of rows) {
         if (rec.id <= last) continue;
-        if (Date.parse(rec.date) < startMs) {
+        if (Date.parse(rec.date) < fromMs) {
           // old row — mark seen so we don't re-scan forever
           advancedTo = Math.max(advancedTo, rec.id);
           continue;
@@ -424,6 +444,7 @@ export async function syncBankrecs(opts: { minIntervalMs?: number; force?: boole
             resource,
             amount,
             note: `Pending in-game deposit #${rec.id}`,
+            ...(t.requireAllianceId != null ? { alliance_id: t.requireAllianceId } : {}),
           }));
           const { error } = await supa
             .from("econ_pending_deposits")
