@@ -19,8 +19,8 @@ const add = (t: Record<string, number>, amounts: unknown) => {
  * withdrawn, sent or collected back.
  * Throws on a read error so callers fail closed.
  */
-export async function getProtBacking(allianceId: number): Promise<Backing> {
-  await syncProtOffshore().catch((e) => console.error("prot offshore sync:", e));
+export async function getProtBacking(allianceId: number, sync = true): Promise<Backing> {
+  if (sync) await syncProtOffshore().catch((e) => console.error("prot offshore sync:", e));
   const supa = db();
   const offshored: Record<string, number> = {};
   const used: Record<string, number> = {};

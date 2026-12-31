@@ -1,5 +1,5 @@
+import { protViewer } from "@/lib/protPreview";
 import { redirect } from "next/navigation";
-import { requireProtGov } from "@/lib/auth";
 import TopMenu from "@/app/components/TopMenu";
 import PanelClient from "./PanelClient";
 
@@ -8,7 +8,7 @@ export default async function ProtPanelPage({
 }: {
   searchParams: Promise<{ view?: string }>;
 }) {
-  const gov = await requireProtGov();
+  const gov = await protViewer();
   if (!gov) redirect("/");
   const { view } = await searchParams;
   const current = view === "warchest" || view === "audit" ? view : "overview";

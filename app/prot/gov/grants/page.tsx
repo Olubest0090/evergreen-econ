@@ -1,10 +1,10 @@
+import { protViewer } from "@/lib/protPreview";
 import { redirect } from "next/navigation";
-import { requireProtGov } from "@/lib/auth";
 import TopMenu from "@/app/components/TopMenu";
 import GrantsClient from "./GrantsClient";
 
 export default async function ProtGrantsPage() {
-  const gov = await requireProtGov();
+  const gov = await protViewer();
   if (!gov) redirect("/");
   return (
     <>

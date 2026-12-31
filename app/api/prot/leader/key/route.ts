@@ -1,3 +1,4 @@
+import { protViewer } from "@/lib/protPreview";
 import { NextResponse } from "next/server";
 import { requireProtLeader } from "@/lib/auth";
 import { db } from "@/lib/supabase";
@@ -16,8 +17,8 @@ async function audit(actor: string, action: string, allianceId: number) {
 }
 
 export async function GET() {
-  const me = await requireProtLeader();
-  if (!me || me.allianceId == null) return fail("Not allowed", 403);
+  const me = await protViewer();
+  if (!me?.protLeader || me.allianceId == null) return fail("Not allowed", 403);
   try {
     return NextResponse.json(await protKeyStatus(me.allianceId));
   } catch {

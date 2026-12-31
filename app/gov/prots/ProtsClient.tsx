@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { RESOURCES, LABEL, fmt } from "@/lib/resources";
 import RecordingControl from "./RecordingControl";
+import PreviewButton from "./PreviewButton";
 
 type Prot = { alliance_id: number; name: string; created_at?: string };
 type ProtMember = {
@@ -238,6 +239,8 @@ export default function ProtsClient() {
                 Close
               </button>
             </div>
+
+            <PreviewButton allianceId={Number(detail.prot.alliance_id)} />
 
             <RecordingControl
               key={detail.prot.alliance_id}

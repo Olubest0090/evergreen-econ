@@ -1,3 +1,4 @@
+import { protViewer } from "@/lib/protPreview";
 import { NextResponse } from "next/server";
 import { requireProtGov } from "@/lib/auth";
 import { db } from "@/lib/supabase";
@@ -14,7 +15,7 @@ const note = (v: unknown) => String(v ?? "").trim().slice(0, 300);
 const TO_EVERGREEN = new Set(["prot_loan", "prot_grant", "prot_offshore"]);
 
 export async function GET(req: Request) {
-  const gov = await requireProtGov();
+  const gov = await protViewer();
   if (!gov || gov.allianceId == null) return fail("Not allowed", 403);
 
   const allianceId = gov.allianceId;

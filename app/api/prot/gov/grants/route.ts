@@ -1,3 +1,4 @@
+import { protViewer } from "@/lib/protPreview";
 import { NextResponse } from "next/server";
 import { requireProtGov } from "@/lib/auth";
 import { db } from "@/lib/supabase";
@@ -9,7 +10,7 @@ const fail = (error: string, status = 400) => NextResponse.json({ error }, { sta
 const TYPES = ["city", "infra", "land", "project", "other"];
 
 export async function GET() {
-  const gov = await requireProtGov();
+  const gov = await protViewer();
   if (!gov || gov.allianceId == null) return fail("Not allowed", 403);
   const supa = db();
   const [grants, members] = await Promise.all([

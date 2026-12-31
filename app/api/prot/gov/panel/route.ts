@@ -1,3 +1,4 @@
+import { protViewer } from "@/lib/protPreview";
 import { NextResponse } from "next/server";
 import { requireProtGov } from "@/lib/auth";
 import { db } from "@/lib/supabase";
@@ -23,7 +24,7 @@ async function readRule(allianceId: number) {
 }
 
 export async function GET(req: Request) {
-  const gov = await requireProtGov();
+  const gov = await protViewer();
   if (!gov || gov.allianceId == null) return fail("Not allowed", 403);
   const allianceId = gov.allianceId;
   const view = new URL(req.url).searchParams.get("a") || "overview";
@@ -46,7 +47,7 @@ export async function GET(req: Request) {
     if (view === "overview") {
       const [held, backing, pending] = await Promise.all([
         getProtDepositTotals(allianceId),
-        getProtBacking(allianceId),
+        getProtBacking(allianceId, !gov.preview),
         ids.length
           ? supa
               .from("econ_requests")

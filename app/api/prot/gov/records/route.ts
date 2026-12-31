@@ -1,3 +1,4 @@
+import { protViewer } from "@/lib/protPreview";
 import { NextResponse } from "next/server";
 import { requireProtGov } from "@/lib/auth";
 import { db } from "@/lib/supabase";
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /** Read-only records for the caller's own alliance. */
 export async function GET() {
-  const gov = await requireProtGov();
+  const gov = await protViewer();
   if (!gov || gov.allianceId == null) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   const supa = db();
   const { data: members, error } = await supa
@@ -21,7 +22,7 @@ export async function GET() {
 
   try {
     const [backing, wds, log] = await Promise.all([
-      getProtBacking(gov.allianceId),
+      getProtBacking(gov.allianceId, !gov.preview),
       supa
         .from("econ_withdrawals")
         .select("id, amounts, status, requested_at, econ_members(leader_name, nation_id)")

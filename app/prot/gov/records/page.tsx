@@ -1,10 +1,10 @@
+import { protViewer } from "@/lib/protPreview";
 import { redirect } from "next/navigation";
-import { requireProtGov } from "@/lib/auth";
 import TopMenu from "@/app/components/TopMenu";
 import RecordsClient from "./RecordsClient";
 
 export default async function ProtRecordsPage() {
-  const gov = await requireProtGov();
+  const gov = await protViewer();
   if (!gov) redirect("/");
   return (
     <>

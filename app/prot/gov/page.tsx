@@ -1,12 +1,12 @@
+import { protViewer } from "@/lib/protPreview";
 import { redirect } from "next/navigation";
-import { requireProtGov } from "@/lib/auth";
 import TopMenu from "@/app/components/TopMenu";
 import ProtGovClient from "./ProtGovClient";
 import PanelPoster from "./PanelPoster";
 import ProtDebts from "./ProtDebts";
 
 export default async function ProtGovPage() {
-  const gov = await requireProtGov();
+  const gov = await protViewer();
   if (!gov) redirect("/");
   return (
     <>
