@@ -12,7 +12,7 @@ export default function PanelPoster() {
     setBusy(true);
     setMsg("");
     try {
-      const res = await fetch("/api/prot/gov/panel", {
+      const res = await fetch("/api/prot/gov/panel-post", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ channelId }),
